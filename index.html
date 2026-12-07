@@ -208,6 +208,17 @@ mark{background:var(--hi);color:inherit;border-radius:6px;padding:0 .1em;box-sha
 @media(max-width:980px){.app{grid-template-columns:minmax(0,1fr)}.side{order:-1;position:sticky;top:0;z-index:2;flex-direction:row;align-items:center;flex-wrap:wrap;padding:10px 14px}.dial{width:84px;height:84px;margin:0}.dial .num b{font-size:26px}.dial .num span,.zones{display:none}.zone{text-align:start}.stats{flex:1;min-width:220px}.skills{order:2}}
 @media(max-width:600px){.side{position:static}.pics{grid-template-columns:repeat(5,52px);gap:8px 10px}.pics .p,.pics .p svg{width:52px;height:52px}.tf{grid-template-columns:repeat(5,48px)}.tf i{height:48px}.tf i::after{width:32px;height:32px}.pad{gap:8px;padding:10px}.btn{width:100%}.huge{font-size:72px}}
 @media(prefers-reduced-motion:reduce){#arc{transition:none}}
+.repb{margin-inline-start:14px;background:#fff;color:var(--blue);border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;cursor:pointer}
+.grp{display:inline-flex;flex-wrap:wrap;gap:4px;max-width:170px;justify-content:center}
+.rep{position:fixed;inset:0;background:#2b2d4299;display:grid;place-items:center;padding:16px;z-index:50}.rep[hidden]{display:none}
+.repc{background:var(--paper);border-radius:22px;max-width:820px;width:100%;max-height:92vh;overflow:auto;padding:22px}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:12px}.rh h2{margin:0}
+.rk{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:16px 0}.rk div{background:var(--soft);border-radius:14px;padding:12px;text-align:center}.rk b{display:block;font-size:1.6em}.rk span{color:var(--mute);font-size:.9em}
+.rbars{display:flex;gap:10px;align-items:flex-end;height:100px;margin:6px 0 14px}.rbars div{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1}.rbars i{display:block;width:100%;max-width:38px;background:var(--blue);border-radius:6px 6px 0 0}.rbars span{font-size:.8em;color:var(--mute)}
+.rt{width:100%;border-collapse:collapse}.rt th,.rt td{padding:8px;border-bottom:1px solid var(--line);text-align:start}.rt .mini{display:inline-block;width:80px;vertical-align:middle}
+.tag{padding:3px 10px;border-radius:999px;font-size:.85em;font-weight:700}.tag.m{background:#d8f3e6;color:var(--good)}.tag.g{background:var(--hi);color:#8a6100}.tag.p{background:#e3ebfc;color:var(--blue)}.tag.n{background:#eee;color:var(--mute)}
+.rec li{margin:6px 0}.rec small{color:var(--mute)}
+@media print{body>*:not(.rep){display:none!important}.rep{position:static;background:none;padding:0}.repc{max-height:none;box-shadow:none}#repclose,#repprint{display:none}}
 </style>
 </head>
 <body>
@@ -235,7 +246,7 @@ mark{background:var(--hi);color:inherit;border-radius:6px;padding:0 .1em;box-sha
 </svg>
 
 <header class="top">
-  <div class="brand"><h1>مِران</h1><span>تدريب يتكيّف مع مستوى كل طالب</span></div>
+  <div class="brand"><h1>مِران</h1><span>تدريب يتكيّف مع مستوى كل طالب</span><button class="repb" id="repb">تقرير ولي الأمر</button></div>
   <div class="hctl"><label class="ctry"><span>الدولة</span><select id="ctry"></select></label><nav class="chips" id="grades" aria-label="الصف الدراسي"></nav></div>
 </header>
 
@@ -256,6 +267,7 @@ mark{background:var(--hi);color:inherit;border-radius:6px;padding:0 .1em;box-sha
     <div class="zones" id="zones"></div>
   </aside>
 </main>
+<div class="rep" id="rep" hidden><div class="repc" role="dialog" aria-modal="true" aria-label="تقرير ولي الأمر"><div id="repx"></div></div></div>
 <p class="note">النقاط الظاهرة عند أول فتح تقدّم تجريبي للعرض. توزيع المهارات على الصفوف تقريبي حتى تتم مطابقته مع كتب وزارة كل دولة. الاستماع يعتمد حالياً على الصوت العربي في جهاز الطالب، وسيُستبدل بتسجيلات حقيقية.</p>
 
 <script>
@@ -345,6 +357,8 @@ const SK=[
 {id:'color',s:'الحواس والملاحظة',g:['a2','a3'],t:'الألوان',pre:[],tip:'ابدأ بلونين فقط، ثم أضف لوناً جديداً عندما يتقنهما الطفل. سمِّ ألوان الأشياء حولكم في البيت.',gen(l){const cs=shuf(COLS).slice(0,[2,3,4][l]),R=pick(cs),F=Object.fromEntries(COLS);return{ins:`أين اللون ${R[0]}؟`,v:'',kind:'choice',opts:cs.map(c=>c[0]),fmt:x=>dot(F[x],70),fmtName:x=>x,ans:R[0],rem:`هذا هو اللون ${R[0]}.`,sol:()=>`<div class="withsay">${dot(R[1],70)}<span class="big">${R[0]}</span></div>`,ex:[],why:v=>`هذا اللون ${v}.`}}},
 {id:'size',s:'الحواس والملاحظة',g:['a2','a3'],t:'كبير وصغير',pre:[],tip:'استخدم كلمتي «كبير» و«صغير» أثناء اللعب بالأشياء الحقيقية: كرة كبيرة وكرة صغيرة.',gen(l){const id=pick(['ball','apple','duck','fish','car']),sz={أكبر:120,متوسط:80,أصغر:44},o=l==2?['أكبر','متوسط','أصغر']:['أكبر','أصغر'],R=pick(['أكبر','أصغر']);return{ins:`أين ال${R}؟`,v:'',kind:'choice',opts:shuf(o),fmt:x=>IC(id,sz[x]),fmtName:x=>x,ans:R,rem:R=='أكبر'?'الكبير يأخذ مكاناً أكثر.':'الصغير يأخذ مكاناً أقل.',sol:()=>IC(id,sz[R]),ex:[],why:()=>'قارن الصورتين: أيهما أكبر؟'}}},
 {id:'twin',s:'الحواس والملاحظة',g:['a2','a3'],t:'طابق الصور',pre:[],tip:'المطابقة تدرّب العين على الملاحظة الدقيقة، وهي أساس التمييز بين الحروف لاحقاً.',gen(l){const ps=shuf(PICS).slice(0,[2,3,3][l]);return{ins:'اسحب كل صورة إلى الصورة التي تشبهها.',v:'',kind:'sort',items:shuf(ps.map(p=>p[0])),pic:Object.fromEntries(ps.map(p=>[p[0],p[1]])),bins:ps.map(p=>IC(p[1],58)),cat:x=>ps.findIndex(p=>p[0]==x),rem:'نبحث عن الصورة التي تشبهها تماماً.',ex:[],why:()=>'انظر جيداً إلى الصورتين.'}}},
+{id:'odd',s:'الحواس والملاحظة',g:['a2','a3'],t:'أيّها مختلف؟',pre:[],tip:'اسأل الطفل: لماذا هذه مختلفة؟ واقبل أي وصف بكلماته. ملاحظة الاختلاف أساس التمييز البصري.',gen(l){const [A,B]=shuf(PICS),n=[3,3,4][l],pos=r(0,n-1),its=Array.from({length:n},(_,i)=>i==pos?B:A);return{ins:'أيّ صورة مختلفة عن الباقي؟',v:'',kind:'choice',opts:its.map((_,i)=>String(i)),fmt:x=>IC(its[+x][1],70),fmtName:x=>its[+x][0],ans:String(pos),rem:`كل الصور ${A[0]} إلا واحدة.`,sol:()=>`<div class="withsay">${IC(B[1],80)}<span class="big">${B[0]}</span></div>`,ex:[],why:()=>`هذه ${A[0]} مثل الباقي، المختلفة هي ال${B[0]}.`}}},
+{id:'more',s:'رياضيات',g:['a2','a3'],t:'كثير وقليل',pre:[],tip:'قبل العدّ يتعلّم الطفل المقارنة بالنظر. ضع في يدك حبّة وفي الأخرى حفنة واسأله: أين الكثير؟',gen(l){const P=pick(PICS),a=r(1,2),b=a+[4,3,2][l],few=Math.random()<(l?.3:0),ns=shuf([a,b]),want=few?Math.min(a,b):Math.max(a,b);return{ins:few?`أين ال${P[0]} القليل؟`:`أين ال${P[0]} الكثير؟`,v:'',kind:'choice',opts:['0','1'],fmt:x=>`<span class="grp">${IC(P[1],34).repeat(ns[+x])}</span>`,fmtName:x=>few?'قليل':'كثير',ans:String(ns.indexOf(want)),rem:few?'القليل هو العدد الأصغر.':'الكثير هو العدد الأكبر.',sol:()=>`<span class="grp">${IC(P[1],34).repeat(want)}</span> <span class="big">${d(want)}</span>`,ex:[],why:v=>`هنا ${d(ns[+v])} فقط، وهناك ${d(ns[1-+v])}.`}}},
 {id:'sortcol',s:'الحواس والملاحظة',g:['a3','a4'],t:'التصنيف حسب اللون',pre:['color'],tip:'التصنيف يعلّم الطفل أن الأشياء تُجمع حسب صفة مشتركة. جرّبوه بالجوارب أو المكعبات في البيت.',gen(l){const cs=shuf(COLS).slice(0,l==2?3:2),n=[4,5,6][l],items=shuf(Array.from({length:n},(_,i)=>i<cs.length?i:r(0,cs.length-1)).map((c,i)=>c+'_'+i));return{ins:'ضع كل كرة في سلة لونها.',say:'ضع كل كرة في السلة التي لها نفس اللون',v:'',kind:'sort',items,tile:x=>dot(cs[+x.split('_')[0]][1],54),tileName:x=>cs[+x.split('_')[0]][0],bins:cs.map(c=>`${dot(c[1],30)} ${c[0]}`),cat:x=>+x.split('_')[0],rem:'كل كرة تذهب إلى السلة التي لها اللون نفسه.',ex:[],why:()=>'انظر إلى لون الكرة ولون السلة.'}}},
 {id:'puzzle',s:'الحواس والملاحظة',g:['a3','a4'],t:'لغز الأشكال',pre:[],tip:'مثل خزانة الأشكال الهندسية في منتسوري: دع الطفل يمرّ بإصبعه على حافة الشكل قبل أن يضعه.',gen(l){const sh=shuf(SHP).slice(0,[2,3,4][l]);return{ins:'اسحب كل شكل إلى مكانه.',v:'',kind:'sort',items:shuf(sh.map(x=>x[0])),tile:x=>shapeSvg(x,54,1),tileName:x=>x,bins:sh.map(x=>shapeSvg(x[0],60,0)),cat:x=>sh.findIndex(y=>y[0]==x),rem:'كل شكل يدخل في الإطار الذي يشبهه.',ex:[],why:()=>'قارن حواف الشكل بحواف الإطار.'}}},
 {id:'order',s:'الحواس والملاحظة',g:['a4','k1'],t:'رتّب من الأصغر إلى الأكبر',pre:['size'],tip:'مثل البرج الوردي في منتسوري: يبدأ الطفل بالأصغر ويبني نحو الأكبر، ويكتشف الخطأ بنفسه بالمقارنة.',gen(l){const n=[3,4,5][l],tg=Array.from({length:n},(_,i)=>String(i+1));return{ins:'رتّب المكعبات من الأصغر إلى الأكبر.',say:'رتّب المكعبات من الأصغر إلى الأكبر. ابدأ من اليمين',v:'',kind:'build',tower:1,target:tg,items:shuf([...tg]),tile:x=>`<span class="cube" style="width:${16+x*11}px;height:${16+x*11}px"></span>`,tileName:x=>'مكعب '+x,rem:'نبدأ بأصغر مكعب، ثم الذي يليه في الحجم، حتى الأكبر.',sol:()=>`<div class="slots tower">${tg.map(x=>`<div class="slot ok"><span class="cube" style="width:${16+x*11}px;height:${16+x*11}px"></span></div>`).join('')}</div>`,ex:[],why:()=>'قارن كل مكعبين متجاورين: الذي على اليسار يجب أن يكون أكبر.'}}},
@@ -441,7 +455,7 @@ function answer(){if(st.lock)return;const it=st.item;let val;
   else if(it.kind=='input'){val=norm($('ans').value);if(val===''||isNaN(val)){$('msg').textContent='اكتب إجابتك بالأرقام.';return}val=+val}
   else{if(st.sel==null){$('msg').textContent='اختر إجابة أولاً.';return}val=typeof it.ans=='number'?+st.sel:st.sel}
   $('msg').textContent='';st.lock=true;
-  const ok=it.kind=='trace'?val.ok:it.kind=='build'?it.target.every((ch,j)=>it.items[val.findIndex(x=>x===j)]==ch):it.kind=='sort'?it.items.every((x,i)=>val[i]==it.cat(x)):typeof it.ans=='number'?Math.abs(val-it.ans)<1e-9:val==it.ans,v=S.sc[S.cur]||0;st.q++;
+  const ok=it.kind=='trace'?val.ok:it.kind=='build'?it.target.every((ch,j)=>it.items[val.findIndex(x=>x===j)]==ch):it.kind=='sort'?it.items.every((x,i)=>val[i]==it.cat(x)):typeof it.ans=='number'?Math.abs(val-it.ans)<1e-9:val==it.ans,v=S.sc[S.cur]||0;st.q++;logA(ok);
   if(!ok&&(gentle()||it.kind=='trace')){st.lock=false;st.tries++;st.streak=0;retry(it,val);dial();return}
   $('go').disabled=true;if($('ans'))$('ans').disabled=true;document.querySelectorAll('#qb .opt,#qb .lt').forEach(b=>b.disabled=true);
   if(ok){st.streak++;S.sc[S.cur]=Math.min(100,v+(st.tries?Math.ceil(gain(v)/2):gain(v)));$('fb').className='fb ok';const pr=pick(['أحسنت!','رائع!','ممتاز، استمر','عمل جميل!']);$('fb').innerHTML=`<svg width="54" height="54" viewBox="0 0 120 120" style="vertical-align:middle"><path d="M60 10l14 32 34 3-26 23 8 34-30-18-30 18 8-34-26-23 34-3z" fill="#ffc93c"/></svg> ${pr}`;if(stageOf(S.grade)!='pri')speak(pr);setTimeout(next,1300)}
@@ -494,6 +508,18 @@ function traceScore(){const u=document.createElement('canvas');u.width=u.height=
   return{ok:fc>=need&&fo<=.5,why:fc<need?'تتبّع الشكل كله، من البداية إلى النهاية.':'حاول أن يبقى إصبعك فوق الشكل الرملي.'}}
 function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/\+/g,' زائد ').replace(/−/g,' ناقص ').replace(/×/g,' ضرب ').replace(/÷/g,' قسمة ').replace(/=/g,' يساوي '));u.lang='ar-SA';const vs=speechSynthesis.getVoices().filter(x=>x.lang.startsWith('ar'));if(vs[0])u.voice=vs[0];u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
 function fix(){if(typeof S.grade=='number'&&S.grade>C().g)S.grade=C().g;if(!avail(S.grade).some(k=>k.id==S.cur))S.cur=avail(S.grade)[0].id}
+function logA(ok){const L=S.log||(S.log={}),r=L[S.cur]||(L[S.cur]={q:0,c:0,g:S.grade});r.q++;if(ok)r.c++;r.t=Date.now();r.g=S.grade;const day=new Date().toISOString().slice(0,10),D=S.days||(S.days={});D[day]=(D[day]||0)+1}
+function report(){const L=S.log||{},D=S.days||{},sk=avail(S.grade),tot=Object.values(L).reduce((a,r)=>a+r.q,0),cor=Object.values(L).reduce((a,r)=>a+r.c,0),mast=sk.filter(k=>(S.sc[k.id]||0)>=100).length,
+ days=Object.keys(D).sort().slice(-7),wk=days.reduce((a,k)=>a+D[k],0),
+ stat=v=>v>=100?['متقن','m']:v>=70?['جيد','g']:v>0?['يتقدّم','p']:['لم يبدأ','n'],
+ weak=sk.filter(k=>{const r=L[k.id];return r&&r.q>=4&&r.c/r.q<.6}),nxt=sk.filter(k=>!(S.sc[k.id]>0)).slice(0,3);
+ $('repx').innerHTML=`<div class="rh"><h2>تقرير ولي الأمر: ${gname(S.grade)}</h2><button class="btn alt" id="repclose" aria-label="إغلاق">إغلاق</button></div>
+ <div class="rk"><div><b>${d(tot)}</b><span>سؤال حتى الآن</span></div><div><b>${tot?d(Math.round(cor/tot*100))+'٪':'—'}</b><span>إجابات صحيحة</span></div><div><b>${d(mast)}/${d(sk.length)}</b><span>مهارة متقنة</span></div><div><b>${d(wk)}</b><span>سؤال في آخر ${d(days.length||0)} أيام تدريب</span></div></div>
+ ${days.length?`<div class="rbars">${days.map(k=>`<div><i style="height:${Math.max(6,D[k]/Math.max(...days.map(x=>D[x]))*70)}px"></i><span>${d(+k.slice(8))}/${d(+k.slice(5,7))}</span></div>`).join('')}</div>`:''}
+ <table class="rt"><thead><tr><th>المهارة</th><th>الإتقان</th><th>الأسئلة</th><th>الحالة</th></tr></thead><tbody>${sk.map(k=>{const v=S.sc[k.id]||0,r=L[k.id],[t,c]=stat(v);return`<tr><td><span class="code">${codeOf(k)}</span> ${k.t}</td><td><span class="mini"><i class="${v>=100?'m':''}" style="width:${v}%"></i></span> ${d(v)}</td><td>${r?d(r.q):'—'}</td><td><span class="tag ${c}">${t}</span></td></tr>`}).join('')}</tbody></table>
+ <h3>توصيات</h3><ul class="rec">${weak.map(k=>`<li>«${k.t}» تحتاج دعماً: تدرّبوا عليها معاً بأشياء حقيقية من البيت. ${k.tip?`<br><small>${k.tip}</small>`:''}</li>`).join('')}${nxt.map(k=>`<li>جرّبوا مهارة جديدة: «${k.t}».</li>`).join('')}${!weak.length&&!nxt.length?'<li>أداء ممتاز! انتقلوا إلى المستوى التالي.</li>':''}<li>جلسات قصيرة (١٠–١٥ دقيقة) كل يوم أفضل من جلسة طويلة مرة في الأسبوع.</li></ul>
+ <button class="btn" id="repprint">طباعة التقرير</button>`;$('rep').hidden=false;$('repclose').focus()}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('rep').hidden)$('rep').hidden=true});
 function all(){fix();grades();skills();next();store.set(S)}
 
 let drag=null;
@@ -503,9 +529,9 @@ document.addEventListener('pointermove',e=>{if(!drag)return;if(!drag.g){if(Math.
   e.preventDefault();drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';const o=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-drop]');if(o!=drag.over){drag.over?.classList.remove('over');o?.classList.add('over');drag.over=o}},{passive:false});
 const endDrag=e=>{if(!drag)return;const d0=drag;drag=null;if(!d0.g)return;d0.g.remove();d0.t.style.opacity='';d0.over?.classList.remove('over');st.justDragged=Date.now();if(d0.over)place(d0.i,d0.over.dataset.drop)};
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
-document.addEventListener('click',e=>{if(Date.now()-(st.justDragged||0)<350)return;const t=e.target.closest('button,[data-drop]');if(!t)return;
+document.addEventListener('click',e=>{if(Date.now()-(st.justDragged||0)<350)return;if(e.target.id=='rep'){$('rep').hidden=true;return}const t=e.target.closest('button,[data-drop]');if(!t)return;
   if(t.dataset.say!=null){speak(t.dataset.say);return}
-  if(t.dataset.stage){S.grade={early:'a3',kg:'k1',pri:1}[t.dataset.stage];all()}
+  if(t.id=='repb'){report();return}if(t.id=='repclose'||t.id=='rep'){$('rep').hidden=true;return}if(t.id=='repprint'){print();return}if(t.dataset.stage){S.grade={early:'a3',kg:'k1',pri:1}[t.dataset.stage];all()}
   else if(t.dataset.g){S.grade=/^\d+$/.test(t.dataset.g)?+t.dataset.g:t.dataset.g;all()}
   else if(t.dataset.id){S.cur=t.dataset.id;st.streak=0;skills();next();store.set(S);$('card').scrollIntoView({block:'start'})}
   else if(t.dataset.c!=null){if(st.lock||t.classList.contains('on'))return;const k=document.querySelectorAll('#qb .p.tap.on').length+1;t.classList.add('on');t.insertAdjacentHTML('beforeend',`<span class="badge">${d(k)}</span>`);speak(String(k))}
