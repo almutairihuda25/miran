@@ -231,6 +231,7 @@ mark{background:var(--hi);color:inherit;border-radius:6px;padding:0 .1em;box-sha
 .tag{padding:3px 10px;border-radius:999px;font-size:.85em;font-weight:700}.tag.m{background:#d8f3e6;color:var(--good)}.tag.g{background:var(--hi);color:#8a6100}.tag.p{background:#e3ebfc;color:var(--blue)}.tag.n{background:#eee;color:var(--mute)}
 .rec li{margin:6px 0}.rec small{color:var(--mute)}
 @media print{body>*:not(.rep){display:none!important}.rep{position:static;background:none;padding:0}.repc{max-height:none;box-shadow:none}#repclose,#repprint{display:none}}
+img.art{object-fit:contain;pointer-events:none;-webkit-user-drag:none}
 </style>
 </head>
 <body>
@@ -282,6 +283,7 @@ mark{background:var(--hi);color:inherit;border-radius:6px;padding:0 .1em;box-sha
 <div class="rep" id="rep" hidden><div class="repc" role="dialog" aria-modal="true" aria-label="تقرير ولي الأمر"><div id="repx"></div></div></div>
 <p class="note">النقاط الظاهرة عند أول فتح تقدّم تجريبي للعرض. توزيع المهارات على الصفوف تقريبي حتى تتم مطابقته مع كتب وزارة كل دولة. الاستماع يعتمد حالياً على الصوت العربي في جهاز الطالب، وسيُستبدل بتسجيلات حقيقية.</p>
 
+<script src="img/art.js"></script>
 <script>
 {
 const AR='٠١٢٣٤٥٦٧٨٩';
@@ -316,7 +318,8 @@ const who=()=>{const fm=Math.random()<.5,c=C();return{n:pick(fm?c.f:c.m),x:(m,f)
 const LV=['سهل','متوسط','صعب'];
 const esc=t=>String(t).replace(/<[^>]*>/g,'').replace(/"/g,'');
 const SAY=t=>`<button type="button" class="say" data-say="${esc(t)}" aria-label="استمع"><svg><use href="#spk"/></svg></button>`;
-const IC=(id,s)=>`<svg ${s?`width="${s}" height="${s}"`:''} aria-hidden="true"><use href="#i-${id}"/></svg>`;
+// A drawn picture in img/<id>.png (listed in img/art.js) replaces the built-in SVG icon.
+const IC=(id,s)=>(window.ART||[]).includes(id)?`<img class="art" src="img/${id}.png" alt="" draggable="false" ${s?`width="${s}" height="${s}"`:''}>`:`<svg ${s?`width="${s}" height="${s}"`:''} aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const hlFirst=w=>`<span class="hl">${w[0]}&zwj;</span>&zwj;${w.slice(1)}`;
 const BOX='<input id="ans" class="box" inputmode="decimal" autocomplete="off" aria-label="الإجابة">';
 
