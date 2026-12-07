@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مِران للتدريب التكيّفي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning for young children: bright, friendly, calm working parts
+   IDEA a picture exercise booklet: every question is a small illustrated page with a voice
+   PICTURE the live question: drawn pictures, scenes, ten frames and tiles the child taps
+   COLOUR warm daylight paper #fff7ea, friendly blue #3b6fe0, sun yellow, coral for mistakes, mint green for right; always light
+   TYPE Readex Pro display + Tajawal text
+   LAYOUT laptop: skills | question | mastery dial; phone: slim dial bar, question, skills */
+:root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light;--bg:#fff7ea;--paper:#ffffff;--ink:#2b2d42;--mute:#6b6f88;--line:#f1e4cc;--blue:#3b6fe0;--band:#3b6fe0;--sun:#ffc93c;--hi:#fff1c2;--bad:#e5533d;--good:#1f9d66;--soft:#fff1da}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 Tajawal,"Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+h1,h2,h3,h4,h5{font-family:"Readex Pro",Tajawal,sans-serif;letter-spacing:-.01em;line-height:1.15}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.top{background:var(--band);color:#fff;padding:14px max(4vw,16px);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{margin:0;font-size:32px}
+.brand span{opacity:.85;font-size:15px}
+.hctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.ctry{display:flex;align-items:center;gap:8px;font-weight:700}
+.ctry select{font:700 16px Tajawal,sans-serif;min-height:44px;border-radius:12px;border:0;padding:6px 12px;background:#fff;color:#14183a}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:99px;padding:8px 16px;min-height:44px;font-weight:700}
+.chip[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#14183a}
+.app{display:grid;grid-template-columns:280px minmax(0,1fr) 250px;gap:20px;padding:20px max(4vw,16px);max-width:1300px;margin:0 auto;align-items:start}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:22px;box-shadow:0 6px 0 #f3e2c4}
+.top{background:linear-gradient(#4a7cf0,#3b6fe0);box-shadow:inset 0 -6px 0 #ffc93c}
+.skills{padding:14px}
+.skills h2{font-size:18px;margin:4px 6px}
+.stage{font-size:13px;color:var(--mute);margin:0 6px 8px}
+.subj{font-size:14px;color:var(--mute);margin:14px 8px 6px;font-weight:700}
+.sk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;width:100%;text-align:start;background:none;border:0;border-radius:10px;padding:9px 8px;min-height:44px}
+.sk:hover{background:var(--soft)}
+.sk[aria-current=true]{background:var(--soft);box-shadow:inset -4px 0 0 var(--blue)}
+.code{font-size:13px;color:var(--mute);font-weight:700;white-space:nowrap}
+.sk b{font-weight:500;font-size:16px}
+.sc{font-size:14px;font-weight:700;color:var(--blue);white-space:nowrap}
+.mini{grid-column:2/4;height:5px;border-radius:5px;background:var(--line);overflow:hidden}
+.mini i{display:block;height:100%;background:var(--blue)}
+.mini i.m{background:var(--good)}
+.card{padding:clamp(16px,3vw,30px);min-height:440px;display:flex;flex-direction:column}
+.cardhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.cardhead h2{margin:0;font-size:clamp(21px,2.6vw,28px)}
+.cardhead .code{font-size:15px;margin-inline-end:8px}
+.lvl{background:var(--sun);color:#14183a;border-radius:99px;padding:3px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+.helps{display:flex;justify-content:center;gap:10px;margin:14px 0 4px}
+.help{display:inline-flex;align-items:center;gap:8px;background:none;border:0;border-bottom:2px solid var(--line);color:var(--blue);font-weight:700;padding:8px 6px;min-height:44px}
+.help svg{width:28px;height:28px}
+.ins{display:flex;align-items:center;gap:10px;font:600 clamp(19px,2.4vw,23px)/1.5 "Readex Pro",sans-serif;margin:14px 0}
+.say{width:44px;height:44px;border-radius:50%;border:0;background:none;display:grid;place-items:center;flex:none;padding:0}
+.say svg{width:34px;height:34px}
+.say:hover{background:var(--soft)}
+.body{display:flex;flex-direction:column;align-items:flex-start;gap:18px;padding-inline-start:4px}
+.withsay{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.eq{display:flex;align-items:center;gap:.4em;flex-wrap:wrap;font:600 clamp(28px,4vw,38px)/1.3 "Readex Pro",sans-serif}
+.eq .op{color:var(--mute)}
+.eq .w{font-size:.75em}
+.n{unicode-bidi:isolate;white-space:nowrap}
+.box{font:600 .85em "Readex Pro",sans-serif;width:3.6em;height:1.6em;text-align:center;border:2px solid var(--mute);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 6px}
+.box:focus{border-color:var(--blue)}
+.fill{display:inline-block;min-width:1.5em;padding:0 .25em;border-radius:8px;text-align:center;color:var(--good);background:color-mix(in srgb,var(--good) 14%,transparent)}
+.blank{display:inline-block;min-width:3.2em;border-bottom:3px solid currentColor;margin:0 .2em}
+.frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.1}
+.frac bdi:first-child{border-bottom:3px solid currentColor;padding:0 8px}
+.bar{display:flex;width:110px;height:16px;margin-top:8px;border:2px solid var(--blue);border-radius:4px;overflow:hidden}
+.bar i{flex:1;border-inline-start:1px solid var(--blue)}
+.bar i:first-child{border:0}
+.bar i.on{background:color-mix(in srgb,var(--blue) 55%,transparent)}
+.col{display:grid;gap:2px 0;direction:ltr;font:600 clamp(30px,4.4vw,40px)/1.25 "Readex Pro",sans-serif}
+.col span{text-align:center}
+.col .cy{font-size:.5em;color:var(--bad);align-self:end}
+.col .ln{grid-column:1/-1;height:3px;background:var(--ink);margin:4px 0}
+.col .box{grid-column:2/-1;width:100%;text-align:right}
+.col .rs{color:var(--good)}
+mark{background:var(--hi);color:inherit;border-radius:6px;padding:0 .1em;box-shadow:0 3px 0 var(--sun)}
+.hl{color:#e0115f}
+.big{font:600 clamp(32px,4.4vw,46px) "Readex Pro",sans-serif}
+.huge{font:600 96px/1.2 "Readex Pro",sans-serif;padding:0 24px;border-radius:16px;background:var(--soft)}
+.sent{font:500 clamp(23px,3vw,29px)/1.8 "Readex Pro",sans-serif;margin:0}
+.pics{display:grid;grid-template-columns:repeat(5,64px);gap:10px 14px}
+.pics .p{position:relative;width:64px;height:64px}
+.pics .p svg{width:64px;height:64px}
+.badge{position:absolute;top:-8px;inset-inline-start:-8px;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;font:700 15px/28px "Readex Pro",sans-serif;text-align:center}
+.tf{display:grid;grid-template-columns:repeat(5,58px);border:4px solid #9fd3f0;background:#9fd3f0;gap:4px}
+.tf i{height:58px;background:var(--paper);display:grid;place-items:center}
+.tf i::after{content:"";width:40px;height:40px;border-radius:50%}
+.tf i.on::after{background:#f2cf4a}
+.tf i.add{box-shadow:inset 0 0 0 3px var(--good)}
+.tf i.add::after{background:color-mix(in srgb,var(--good) 40%,transparent)}
+.scenes{display:grid;gap:14px;width:100%;max-width:560px}
+.scard{border:2px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper)}
+.scard svg{display:block;width:100%;height:auto}
+.scard p{margin:0;padding:8px 12px;display:flex;align-items:center;gap:8px;font:500 21px "Readex Pro",sans-serif}
+.dots{display:grid;gap:8px}
+.dots div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dots b{min-width:2em;font:700 22px "Readex Pro",sans-serif}
+.dots i{width:18px;height:18px;border-radius:50%;background:var(--blue)}
+.opts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.opt{background:var(--bg);border:3px solid #a9dcf5;border-radius:6px;padding:12px 22px;min-height:64px;min-width:96px;font:600 clamp(22px,2.8vw,28px) "Readex Pro",sans-serif}
+.opt:hover{border-color:var(--blue)}
+.opt[aria-pressed=true]{border-color:var(--blue);background:var(--soft)}
+.opt.ptile{width:clamp(110px,24vw,150px);height:clamp(110px,24vw,150px);display:grid;place-items:center;padding:8px}
+.opt.ptile svg{width:80%;height:80%}
+.opt.right{border-color:var(--good)!important;background:color-mix(in srgb,var(--good) 10%,var(--bg))}
+.opt.wrong{border-color:var(--bad)!important;background:color-mix(in srgb,var(--bad) 8%,var(--bg))}
+.pad{display:grid;grid-template-columns:repeat(5,minmax(0,64px));gap:12px;padding:16px;border-radius:22px;background:var(--soft)}
+.pad .opt{min-width:0;min-height:60px;padding:0;border:0;border-radius:18px;background:#4a7de2;color:#fff;box-shadow:0 5px 0 #2d55b0;font-size:26px}
+.pad .opt[aria-pressed=true]{background:var(--sun);color:#14183a;box-shadow:0 5px 0 #c9971a}
+.sortt{display:flex;flex-wrap:wrap;gap:10px;min-height:66px}
+.lt{width:60px;height:60px;border-radius:8px;border:0;background:#1f7ae0;color:#fff;font:600 30px "Readex Pro",sans-serif;box-shadow:0 3px 0 #155bb0}
+.lt{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:grid;place-items:center}
+.lt.pt{width:84px;height:84px;background:#fff;border:3px solid #a9dcf5;box-shadow:0 4px 0 #cfe9f7;border-radius:14px}
+.lt.pt svg{width:62px;height:62px;pointer-events:none}
+.lt.pt.ok{background:#e6f7ee;border-color:var(--good)}.lt.pt.bad{background:#fde9e5;border-color:var(--bad)}
+.slots{display:flex;gap:10px;flex-wrap:wrap}
+.slot{width:72px;height:72px;border:3px dashed #9fb3ee;border-radius:12px;display:grid;place-items:center;background:var(--paper)}
+.slot.ok{border:3px solid var(--good);background:#e6f7ee}.slot.bad{border:3px solid var(--bad);background:#fde9e5}
+.slot.ok .lt,.slot.bad .lt{box-shadow:none}
+.over{background:#e8f0ff!important;border-color:var(--blue)!important;border-style:solid!important}
+.ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:1000;transform:translate(-50%,-50%) scale(1.12);opacity:.92;margin:0}
+.clock{width:180px;height:180px}
+.shape{width:160px;height:160px}
+.patt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.patt svg{width:58px;height:58px}
+.patt .q{width:62px;height:62px;border:3px dashed var(--mute);border-radius:10px;display:grid;place-items:center;font:700 30px "Readex Pro",sans-serif;color:var(--mute)}
+.patt .q.fillq{border:3px solid var(--good);background:#e6f7ee}
+.lt[aria-pressed=true]{outline:4px solid var(--sun);outline-offset:2px}
+.lt.bad{background:var(--bad);box-shadow:none}
+.lt.ok{background:var(--good);box-shadow:none}
+.bins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%;max-width:560px}
+.bin{border:3px solid #6cc8f0;border-radius:6px;min-height:170px;background:var(--bg);padding:0 10px 10px;text-align:center;display:flex;flex-direction:column}
+.bin h5{margin:0 0 10px;padding:12px 0 8px;border-bottom:3px solid #6cc8f0;font-size:19px;font-weight:600}
+.bin .sortt{justify-content:center}
+.send{margin-top:24px}
+.btn{background:#5cb83a;color:#fff;border:0;border-radius:6px;padding:12px 40px;min-height:52px;font-weight:700;font-size:20px;min-width:190px}
+.btn.alt{background:var(--blue)}
+.btn:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.4;cursor:default}
+.msg{color:var(--bad);font-weight:700;margin-top:10px;min-height:1.6em}
+.fb{margin-top:18px;display:none}
+.fb.ok{display:block;padding:16px;border-radius:14px;background:color-mix(in srgb,var(--good) 14%,var(--paper));color:var(--good);font:700 24px "Readex Pro",sans-serif;text-align:center}
+.fb.no{display:block}
+.fb h3{color:var(--bad);margin:0 0 8px;font-size:24px}
+.sec{display:flex;align-items:center;gap:12px;margin:22px 0 10px;font:600 18px "Readex Pro",sans-serif}
+.sec::after{content:"";flex:1;height:2px;background:currentColor;opacity:.7}
+.sec.rv{color:#5f9e1f}.sec.wy{color:var(--bad)}.sec.rm{color:#1b9ad6}.sec.sv{color:#e98a10}
+.cmp{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;font-size:18px}
+.cmp b{font:600 24px "Readex Pro",sans-serif}
+.why{margin:0;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--bad) 9%,var(--paper));border-inline-start:5px solid var(--bad);font-size:19px}
+.rem{margin:0;font-size:19px}
+.sol{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:14px;background:var(--soft);border-radius:12px;margin-bottom:8px}
+.fb ol,.ex ol{margin:8px 0 16px;padding-inline-start:26px;font-size:18px}
+.fb li{margin:4px 0}
+.ea ol{list-style:arabic-indic}
+.ex{margin-top:14px;padding:16px;border:2px dashed var(--blue);border-radius:14px;background:var(--soft)}
+.ex h4{margin:0 0 8px;color:var(--blue);font-size:19px}
+.ex .sol{background:var(--paper)}
+.workit{margin-top:26px;padding:18px;border-radius:14px;background:linear-gradient(color-mix(in srgb,#6cc8f0 18%,var(--paper)),var(--paper));text-align:center}
+.workit h4{margin:0 0 4px;color:var(--blue);font-size:22px}
+.workit p{margin:0 0 10px;color:var(--mute)}
+.workit button{display:flex;align-items:center;gap:10px;width:100%;max-width:480px;margin:8px auto 0;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 16px;color:var(--blue);font-weight:700;min-height:48px;text-align:start}
+.done{text-align:center;margin:auto}
+.done h3{font-size:32px;margin:10px 0}
+.side{padding:18px;display:flex;flex-direction:column;gap:14px;position:sticky;top:12px}
+.dial{position:relative;width:180px;height:180px;margin:0 auto}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial .num{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.dial .num b{font:700 54px/1 "Readex Pro",sans-serif}
+.dial .num span{font-size:14px;color:var(--mute)}
+#arc{transition:stroke-dashoffset .5s ease}
+.zone{text-align:center;font-weight:700;font-size:17px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.stats div{background:var(--soft);border-radius:10px;padding:8px 4px}
+.stats b{display:block;font:700 22px "Readex Pro",sans-serif}
+.stats span{font-size:13px;color:var(--mute)}
+.zones{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.zones i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;vertical-align:middle}
+.note{font-size:13px;color:var(--mute);max-width:1300px;margin:0 auto;padding:0 max(4vw,16px) 30px}
+@media(max-width:980px){.app{grid-template-columns:minmax(0,1fr)}.side{order:-1;position:sticky;top:0;z-index:2;flex-direction:row;align-items:center;flex-wrap:wrap;padding:10px 14px}.dial{width:84px;height:84px;margin:0}.dial .num b{font-size:26px}.dial .num span,.zones{display:none}.zone{text-align:start}.stats{flex:1;min-width:220px}.skills{order:2}}
+@media(max-width:600px){.side{position:static}.pics{grid-template-columns:repeat(5,52px);gap:8px 10px}.pics .p,.pics .p svg{width:52px;height:52px}.tf{grid-template-columns:repeat(5,48px)}.tf i{height:48px}.tf i::after{width:32px;height:32px}.pad{gap:8px;padding:10px}.btn{width:100%}.huge{font-size:72px}}
+@media(prefers-reduced-motion:reduce){#arc{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-apple" viewBox="0 0 64 64"><path d="M32 18c-9-6-24-2-24 14 0 14 9 26 16 26 3 0 5-2 8-2s5 2 8 2c7 0 16-12 16-26 0-16-15-20-24-14z" fill="#e8553e"/><path d="M18 26c-3 5-3 11 0 16" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55"/><path d="M32 18c0-6 2-9 5-12" stroke="#6b3e1f" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M35 12c5-5 12-5 15-2-5 5-11 5-15 2z" fill="#3aa364"/></symbol>
+<symbol id="i-duck" viewBox="0 0 64 64"><ellipse cx="30" cy="42" rx="20" ry="13" fill="#ffc93c"/><path d="M12 38c-4-2-6-6-4-9 3 3 6 4 9 4z" fill="#ffc93c"/><circle cx="44" cy="24" r="11" fill="#ffc93c"/><path d="M53 24l9 2-9 5z" fill="#f08a24"/><circle cx="47" cy="21" r="2.2" fill="#14183a"/><path d="M22 40c6 6 16 6 20 0" stroke="#e6a800" stroke-width="3" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="i-camel" viewBox="0 0 64 64"><g fill="#c98a4b"><ellipse cx="27" cy="25" rx="9" ry="9"/><ellipse cx="27" cy="35" rx="18" ry="9"/><path d="M39 33l8-18 6 2-6 19z"/><ellipse cx="54" cy="16" rx="7" ry="4.5"/></g><g stroke="#a86d35" stroke-width="4" stroke-linecap="round"><path d="M14 41v16M21 42v15M34 42v15M41 41v16"/></g><path d="M9 33c-3 2-4 6-3 9" stroke="#a86d35" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="55.5" cy="14.5" r="1.4" fill="#14183a"/></symbol>
+<symbol id="i-fish" viewBox="0 0 64 64"><path d="M6 32c8-12 30-14 42 0-12 14-34 12-42 0z" fill="#3a8be0"/><path d="M46 32l14-11v22z" fill="#2a6fc0"/><path d="M26 22c3 6 3 14 0 20" stroke="#fff" opacity=".5" stroke-width="2.5" fill="none"/><circle cx="16" cy="30" r="2.4" fill="#14183a"/></symbol>
+<symbol id="i-sun" viewBox="0 0 64 64"><path d="M32 4v9M32 51v9M4 32h9M51 32h9M12 12l6 6M46 46l6 6M12 52l6-6M46 18l6-6" stroke="#f5a300" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="32" r="14" fill="#ffc93c"/></symbol>
+<symbol id="i-moon" viewBox="0 0 64 64"><path d="M38 6a26 26 0 1 0 20 42A21 21 0 1 1 38 6z" fill="#ffd95a"/><circle cx="26" cy="40" r="3" fill="#f0c13a"/></symbol>
+<symbol id="i-ball" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#e8553e"/><path d="M8 32h48" stroke="#fff" stroke-width="5"/><path d="M32 8a30 30 0 0 1 0 48" stroke="#ffc93c" stroke-width="5" fill="none"/></symbol>
+<symbol id="i-house" viewBox="0 0 64 64"><path d="M8 30L32 9l24 21z" fill="#e8553e"/><rect x="14" y="29" width="36" height="27" fill="#ffd9a0"/><rect x="28" y="39" width="9" height="17" fill="#8a5a2b"/><rect x="17" y="34" width="8" height="8" fill="#7ec3f0"/><rect x="40" y="34" width="8" height="8" fill="#7ec3f0"/></symbol>
+<symbol id="i-tree" viewBox="0 0 64 64"><rect x="28" y="36" width="8" height="24" rx="2" fill="#8a5a2b"/><circle cx="32" cy="22" r="16" fill="#3aa364"/><circle cx="19" cy="31" r="11" fill="#2f8f55"/><circle cx="45" cy="31" r="11" fill="#2f8f55"/></symbol>
+<symbol id="i-car" viewBox="0 0 64 64"><path d="M4 44v-9l9-3 9-11h20l11 11 7 3v9z" fill="#e8553e"/><path d="M24 24h8v8H17zM36 24h5l7 8H36z" fill="#bfe3ff"/><circle cx="17" cy="45" r="7" fill="#2a2f45"/><circle cx="47" cy="45" r="7" fill="#2a2f45"/><circle cx="17" cy="45" r="2.5" fill="#ccc"/><circle cx="47" cy="45" r="2.5" fill="#ccc"/></symbol>
+<symbol id="i-cat" viewBox="0 0 64 64"><path d="M13 26l4-17 11 10h8l11-10 4 17z" fill="#f0a040"/><circle cx="32" cy="37" r="20" fill="#f0a040"/><circle cx="25" cy="34" r="2.8" fill="#14183a"/><circle cx="39" cy="34" r="2.8" fill="#14183a"/><path d="M29.5 41h5l-2.5 3z" fill="#e8553e"/><path d="M20 43l-11 1M20 46l-10 4M44 43l11 1M44 46l10 4" stroke="#14183a" stroke-width="1.4"/></symbol>
+<symbol id="i-book" viewBox="0 0 64 64"><path d="M32 16c-8-4-18-4-26 0v34c8-4 18-4 26 0z" fill="#3a8be0"/><path d="M32 16c8-4 18-4 26 0v34c-8-4-18-4-26 0z" fill="#2a6fc0"/><path d="M11 24c5-2 11-2 16 0M11 31c5-2 11-2 16 0M37 24c5-2 11-2 16 0M37 31c5-2 11-2 16 0" stroke="#fff" stroke-width="2" opacity=".7"/></symbol>
+<symbol id="i-flower" viewBox="0 0 64 64"><path d="M32 32v28" stroke="#3aa364" stroke-width="4"/><path d="M32 50c-7 0-11-4-13-9 7 0 11 4 13 9z" fill="#3aa364"/><g fill="#e8558e"><circle cx="32" cy="12" r="8"/><circle cx="42" cy="19.5" r="8"/><circle cx="38.5" cy="31" r="8"/><circle cx="25.5" cy="31" r="8"/><circle cx="22" cy="19.5" r="8"/></g><circle cx="32" cy="22" r="6" fill="#ffc93c"/></symbol>
+<symbol id="i-rabbit" viewBox="0 0 64 64"><ellipse cx="25" cy="16" rx="5.5" ry="14" fill="#d9d2e6"/><ellipse cx="39" cy="16" rx="5.5" ry="14" fill="#d9d2e6"/><ellipse cx="25" cy="16" rx="2.3" ry="9" fill="#f4b0c4"/><ellipse cx="39" cy="16" rx="2.3" ry="9" fill="#f4b0c4"/><circle cx="32" cy="42" r="17" fill="#d9d2e6"/><circle cx="26" cy="39" r="2.4" fill="#14183a"/><circle cx="38" cy="39" r="2.4" fill="#14183a"/><path d="M30 45h4l-2 2.5z" fill="#e8558e"/></symbol>
+<symbol id="i-boat" viewBox="0 0 64 64"><path d="M6 42h52l-9 13H15z" fill="#8a5a2b"/><path d="M32 6v36" stroke="#5a3a1b" stroke-width="3"/><path d="M34 8l19 29H34z" fill="#fff" stroke="#c9d3ea"/><path d="M30 13L15 37h15z" fill="#ffc93c"/><path d="M2 59c6-3 10 3 16 0s10 3 16 0 10 3 16 0 10 3 12 1" stroke="#3a8be0" stroke-width="3" fill="none"/></symbol>
+<symbol id="i-bird" viewBox="0 0 64 64"><circle cx="29" cy="37" r="16" fill="#3a8be0"/><circle cx="43" cy="24" r="10" fill="#3a8be0"/><path d="M52 22l9 3-9 4z" fill="#f08a24"/><circle cx="45" cy="22" r="2" fill="#14183a"/><path d="M16 35c7-3 13 1 15 8-8 1-13-2-15-8z" fill="#2a6fc0"/><path d="M14 42l-10 4 10 3z" fill="#2a6fc0"/></symbol>
+<symbol id="spk" viewBox="0 0 40 40"><path d="M4 14h7l10-8v28l-10-8H4z" fill="#2196e8"/><path d="M26 13a9 9 0 0 1 0 14M30.5 8.5a15 15 0 0 1 0 23" stroke="#2196e8" stroke-width="3.2" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="bulb" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#2196e8"/><path d="M20 9a8 8 0 0 0-5 14c1 1 2 3 2 4h6c0-1 1-3 2-4a8 8 0 0 0-5-14zM17 30h6M18 33h4" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="gem" viewBox="0 0 40 40"><path d="M10 8h20l8 9-18 19L2 17z" fill="#9fd6f5" stroke="#2196e8" stroke-width="2" stroke-linejoin="round"/><path d="M2 17h36M14 8l6 28 6-28M10 8l4 9M30 8l-4 9" stroke="#2196e8" stroke-width="1.6" fill="none"/></symbol>
+<marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0l10 5-10 5z" fill="#14183a"/></marker>
+</svg>
+
+<header class="top">
+  <div class="brand"><h1>مِران</h1><span>تدريب يتكيّف مع مستوى كل طالب</span></div>
+  <div class="hctl"><label class="ctry"><span>الدولة</span><select id="ctry"></select></label><nav class="chips" id="grades" aria-label="الصف الدراسي"></nav></div>
+</header>
+
+<main class="app">
+  <aside class="panel skills" id="skills" aria-label="المهارات"></aside>
+  <section class="panel card" id="card" aria-live="polite"></section>
+  <aside class="panel side">
+    <div class="dial">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="12"/><circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="var(--blue)" stroke-width="12" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+      <div class="num"><b id="score">٠</b><span>نقاط الإتقان</span></div>
+    </div>
+    <div class="zone" id="zone"></div>
+    <div class="stats">
+      <div><b id="stQ">٠</b><span>سؤال</span></div>
+      <div><b id="stS">٠</b><span>متتالية</span></div>
+      <div><b id="stT">٠</b><span>دقيقة</span></div>
+    </div>
+    <div class="zones" id="zones"></div>
+  </aside>
+</main>
+<p class="note">النقاط الظاهرة عند أول فتح تقدّم تجريبي للعرض. توزيع المهارات على الصفوف تقريبي حتى تتم مطابقته مع كتب وزارة كل دولة. الاستماع يعتمد حالياً على الصوت العربي في جهاز الطالب، وسيُستبدل بتسجيلات حقيقية.</p>
+
+<script>
+{
+const AR='٠١٢٣٤٥٦٧٨٩';
+const CT={
+KW:{n:'الكويت',g:5,st:'المرحلة الابتدائية في الكويت خمسة صفوف',c:'د.ك',big:'دينار',sm:'فلس',k:1000,m:['فهد','عبدالله'],f:['نورة','دانة']},
+SA:{n:'السعودية',g:6,c:'ر.س',big:'ريال',sm:'هللة',k:100,m:['سعد','تركي'],f:['ريم','لمى']},
+AE:{n:'الإمارات',g:6,c:'د.إ',big:'درهم',sm:'فلس',k:100,m:['حمدان','راشد'],f:['ميثاء','شمّة']},
+QA:{n:'قطر',g:6,c:'ر.ق',big:'ريال',sm:'درهم',k:100,m:['جاسم','حمد'],f:['العنود','مريم']},
+BH:{n:'البحرين',g:6,c:'د.ب',big:'دينار',sm:'فلس',k:1000,m:['عيسى','خليفة'],f:['فاطمة','شيخة']},
+OM:{n:'عُمان',g:6,c:'ر.ع',big:'ريال',sm:'بيسة',k:1000,m:['سالم','خالد'],f:['ريّا','أمل']},
+IQ:{n:'العراق',g:6,c:'د.ع',m:['علي','حيدر'],f:['زينب','نور']},
+JO:{n:'الأردن',g:6,c:'د.أ',big:'دينار',sm:'قرش',k:100,m:['يزن','زيد'],f:['جود','رهف']},
+EG:{n:'مصر',g:6,c:'ج.م',big:'جنيه',sm:'قرش',k:100,m:['عمر','محمد'],f:['سلمى','ملك']},
+MA:{n:'المغرب',g:6,w:1,c:'د.م',big:'درهم',sm:'سنتيم',k:100,m:['يوسف','إدريس'],f:['هبة','سلمى']},
+DZ:{n:'الجزائر',g:6,w:1,c:'د.ج',big:'دينار',sm:'سنتيم',k:100,m:['أمين','رياض'],f:['ياسمين','ليلى']},
+TN:{n:'تونس',g:6,w:1,c:'د.ت',big:'دينار',sm:'مليم',k:1000,m:['أيمن','سامي'],f:['إيناس','مريم']}};
+const store={get(){try{return JSON.parse(localStorage.getItem('miran5')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('miran5',JSON.stringify(v))}catch(e){}}};
+const saved=window.claude?.hot?.data?.sc?window.claude.hot.data:store.get();
+const S=saved||{country:'KW',grade:1,cur:'build',sc:{count:46,build:20,cmpw:72,add:30,first:55,mul:100,place:88,money:34,wtype:93,opp:30}};
+S.country=CT[S.country]?S.country:'KW';
+window.claude?.hot?.snapshot?.(()=>S);
+const C=()=>CT[S.country];
+
+/* numbers: Arabic-Indic digits written right to left; Western digits left to right in the Maghreb */
+const d=n=>C().w?String(n):String(n).replace(/\d/g,c=>AR[c]).replace('.','٫');
+const MD=()=>C().w?'ltr':'rtl';
+const norm=s=>s.replace(/[٠-٩]/g,c=>AR.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٫,]/g,'.').replace(/\s/g,'');
+const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+const who=()=>{const fm=Math.random()<.5,c=C();return{n:pick(fm?c.f:c.m),x:(m,f)=>fm?f:m}};
+const LV=['سهل','متوسط','صعب'];
+const esc=t=>String(t).replace(/<[^>]*>/g,'').replace(/"/g,'');
+const SAY=t=>`<button type="button" class="say" data-say="${esc(t)}" aria-label="استمع"><svg><use href="#spk"/></svg></button>`;
+const IC=(id,s)=>`<svg ${s?`width="${s}" height="${s}"`:''} aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const hlFirst=w=>`<span class="hl">${w[0]}&zwj;</span>&zwj;${w.slice(1)}`;
+const BOX='<input id="ans" class="box" inputmode="decimal" autocomplete="off" aria-label="الإجابة">';
+
+/* question pieces */
+const F=(a,b,bar)=>`<span class="frac"><bdi>${d(a)}</bdi><bdi>${d(b)}</bdi>${bar?`<span class="bar">${Array.from({length:b},(_,i)=>`<i class="${i<a?'on':''}"></i>`).join('')}</span>`:''}</span>`;
+const tok=x=>x==='B'?BOX:x==='_'?'<span class="blank"></span>':typeof x=='number'?`<bdi class="n">${d(x)}</bdi>`:x.f?F(...x.f):x.fill!=null?`<span class="fill"><bdi>${typeof x.fill=='number'?d(x.fill):x.fill}</bdi></span>`:x.w?`<span class="w">${x.w}</span>`:`<span class="op">${x}</span>`;
+const eqd=(dir,...t)=>`<div class="eq" dir="${dir}">${t.map(tok).join('')}</div>`;
+const eq=(...t)=>eqd(MD(),...t);
+function col(a,b,op,res){const A=String(a),Bs=String(b),R=res==null?'':String(res),W=Math.max(A.length,Bs.length,R.length)+(op=='+'&&res==null?1:0);
+  const row=(s,first,cls)=>`<span>${first}</span>`+Array(W-s.length).fill('<span></span>').join('')+[...s].map(x=>`<span${cls?` class="${cls}"`:''}>${d(x)}</span>`).join('');
+  let cy='';if(res!=null&&op=='+'){const ra=[...A].reverse(),rb=[...Bs].reverse(),cs=Array(W).fill('');let c=0;for(let i=0;i<W-1;i++){const s=(+ra[i]||0)+(+rb[i]||0)+c;c=s>9?1:0;if(c)cs[W-2-i]=d(1)}cy='<span></span>'+cs.map(x=>`<span class="cy">${x}</span>`).join('')}
+  return`<div class="col" style="grid-template-columns:repeat(${W+1},1.1em)">${cy}${row(A,'')}${row(Bs,op)}<span class="ln"></span>${res==null?'<span></span>'+BOX:row(R,'','rs')}</div>`}
+const pics=(id,n,num)=>`<div class="pics">${Array.from({length:n},(_,i)=>`<div class="p">${IC(id)}${num?`<span class="badge">${d(i+1)}</span>`:''}</div>`).join('')}</div>`;
+const tframe=(n,add)=>`<div class="tf">${Array.from({length:10},(_,i)=>`<i class="${i<n?'on':add&&i<n+add?'add':''}"></i>`).join('')}</div>`;
+function scene(th,a,b,mode){const sk=th=='camel'?'<rect width="320" height="150" fill="#bfe6ff"/><circle cx="250" cy="34" r="20" fill="#ffd24a"/><path d="M0 70q60-30 120-6t110-10 90 4v92H0z" fill="#e2b877"/><path d="M0 96q90-18 180 0t140-6v60H0z" fill="#f1d9a6"/>':'<rect width="320" height="150" fill="#bfe6ff"/><circle cx="260" cy="30" r="18" fill="#ffd24a"/><rect y="58" width="320" height="92" fill="#8fcf6a"/><ellipse cx="120" cy="106" rx="118" ry="40" fill="#5fb0f0"/><ellipse cx="120" cy="100" rx="96" ry="26" fill="#7cc2f5"/>';
+  const n=mode=='come'?a+b:a,stay=mode=='leave'?a-b:n;let it='';
+  for(let i=0;i<n;i++){if(i<stay){const x=10+(i%5)*44,y=i<5?62:98;it+=`<use href="#i-${th}" x="${x}" y="${y}" width="44" height="44"/>`+(mode=='come'&&i>=a?`<circle cx="${x+22}" cy="${y+24}" r="24" fill="none" stroke="#11865a" stroke-width="2.5" stroke-dasharray="5 4"/>`:'')}
+    else{const j=i-stay;it+=`<use href="#i-${th}" x="${252+(j%2)*30}" y="${46+Math.floor(j/2)*34}" width="36" height="36" opacity=".85"/>`}}
+  if(mode=='leave')it+='<path d="M238 136h58" stroke="#14183a" stroke-width="3" stroke-linecap="round" marker-end="url(#ah)"/>';
+  return`<svg viewBox="0 0 320 150" role="img" aria-label="صورة">${sk}${it}</svg>`}
+const scard=(svg,t)=>`<div class="scard">${svg}<p>${SAY(t)}<span>${t}</span></p></div>`;
+
+/* word banks */
+const PICS=[['بطة','duck'],['تفاحة','apple'],['جمل','camel'],['سمكة','fish'],['شمس','sun'],['قمر','moon'],['كرة','ball'],['بيت','house'],['شجرة','tree'],['سيارة','car'],['قطة','cat'],['كتاب','book'],['وردة','flower'],['أرنب','rabbit'],['قارب','boat'],['عصفور','bird']];
+const CNT=[['apple','كم تفاحة'],['duck','كم بطة'],['fish','كم سمكة'],['flower','كم وردة'],['ball','كم كرة'],['car','كم سيارة'],['cat','كم قطة'],['tree','كم شجرة'],['bird','كم عصفوراً'],['rabbit','كم أرنباً'],['book','كم كتاباً'],['boat','كم قارباً']];
+const ANIM=['duck','camel','fish','cat','rabbit','bird'];
+const AN={apple:'تفاحة',ball:'كرة',fish:'سمكة',sun:'شمس',flower:'وردة',car:'سيارة',duck:'بطة'};
+const LN={ب:'الباء',ت:'التاء',ج:'الجيم',س:'السين',ش:'الشين',ق:'القاف',ك:'الكاف',و:'الواو',أ:'الألف',ع:'العين'};
+const DOT=[...'بتثجخذزشضظغفقني'],NODOT=[...'احدرسصطعكلمهو'];
+const HR=[['َ','فتحة','خط صغير مائل فوق الحرف'],['ُ','ضمة','واو صغيرة فوق الحرف'],['ِ','كسرة','خط صغير مائل تحت الحرف']];
+const SEN=[['يشرب الولد ___ .','الماء',['الكرسي','الباب']],['تسبح ___ في البحر.','السمكة',['القطة','الشجرة']],['أقرأ ___ كل يوم.','الكتاب',['الحليب','الكرة']],['تشرق ___ في الصباح.','الشمس',['النافذة','الطاولة']],['ينام الطفل على ___ .','السرير',['الشجرة','الماء']],['يركب أبي ___ إلى العمل.','السيارة',['القلم','التفاحة']],['آكل ___ لأنها لذيذة.','التفاحة',['الحقيبة','السيارة']],['وضعت القلم في ___ .','الحقيبة',['السماء','البحر']]];
+const WT=[[[['ذهب','فعل'],['الولد','اسم'],['إلى','حرف'],['المدرسة','اسم']],[['يقرأ','فعل'],['أحمد','اسم'],['في','حرف'],['الكتاب','اسم']],[['شربت','فعل'],['سارة','اسم'],['الحليب','اسم']]],[[['سافر','فعل'],['أبي','اسم'],['إلى','حرف'],['مكّة','اسم']],[['هل','حرف'],['رأيت','فعل'],['القمر','اسم']],[['يلعب','فعل'],['الأطفال','اسم'],['على','حرف'],['الشاطئ','اسم']]],[[['لن','حرف'],['يتأخّر','فعل'],['المجتهد','اسم'],['عن','حرف'],['درسه','اسم']],[['تطير','فعل'],['العصافير','اسم'],['فوق','اسم'],['الأشجار','اسم']],[['اجتهدوا','فعل'],['ثمّ','حرف'],['انطلقوا','فعل']]]];
+const WX={اسم:'الاسم يدل على إنسان أو حيوان أو شيء أو مكان أو زمان، ويقبل «ال» أو التنوين.',فعل:'الفعل يدل على حدث مرتبط بزمن: ماضٍ أو مضارع أو أمر.',حرف:'الحرف لا يظهر معناه إلا مع غيره من الكلمات.'};
+const PL=[[['ولد','أولاد'],['قلم','أقلام'],['باب','أبواب'],['بيت','بيوت']],[['كتاب','كتب'],['مدينة','مدن'],['نجم','نجوم'],['معلّم','معلّمون']],[['مسجد','مساجد'],['شجرة','أشجار'],['طالبة','طالبات'],['صديق','أصدقاء']]];
+const SQ={ش:[['الشمس','الطائر','النهر','الدرس'],['السمك','الزهرة','الصبر','الليل'],['الذهب','الثوب','الضوء','الظلّ']],ق:[['القمر','الباب','الكتاب','الولد'],['الجمل','الفيل','الحديقة','العين'],['الهواء','الخبز','الغيم','الماء']]};
+const OP=[[['كبير','صغير'],['طويل','قصير'],['حار','بارد'],['فوق','تحت']],[['سريع','بطيء'],['قويّ','ضعيف'],['نظيف','متّسخ'],['قريب','بعيد']],[['كريم','بخيل'],['شجاع','جبان'],['صادق','كاذب'],['أمانة','خيانة']]];
+const GEN=[['معلّم','معلّمة'],['طالب','طالبة'],['كبير','كبيرة'],['صديق','صديقة'],['ملك','ملكة'],['بطل','بطلة'],['أخ','أخت'],['أحمر','حمراء'],['عطشان','عطشى'],['أكبر','كبرى']];
+const wordsOpts=(right,pool)=>shuf([right,...shuf(pool.filter(x=>x!=right)).slice(0,2)]);
+const digitsNoCarry=(a,b)=>{const A=[...String(a)].reverse(),B=[...String(b)].reverse();return +Array.from({length:Math.max(A.length,B.length)},(_,i)=>((+A[i]||0)+(+B[i]||0))%10).reverse().join('')};
+const digitsAbs=(a,b)=>{const A=[...String(a)].reverse(),B=[...String(b)].reverse();return +A.map((x,i)=>Math.abs(+x-(+B[i]||0))).reverse().join('')};
+
+/* each generator returns: ins, say, v (question), kind, opts, ans, rem (rule to remember), sol() worked answer, ex (steps), why(val) where the mistake is */
+const SK=[
+{id:'count',s:'رياضيات',g:[1],t:'العدّ بالصور',pre:[],gen(l){const n=[r(1,5),r(4,10),r(11,20)][l],[id,q]=pick(CNT),pad=l<2?[1,2,3,4,5,6,7,8,9,10]:Array.from({length:10},(_,i)=>i+11);return{ins:q+'؟',v:pics(id,n),kind:'pad',opts:pad,ans:n,rem:'نعدّ كل صورة مرة واحدة فقط. نبدأ من أول صورة في الصف، ونضع إصبعنا على كل صورة ونحن نعدّ.',sol:()=>pics(id,n,1),ex:[`في كل صف خمس صور. عددها كلها: ${d(n)}`],why:v=>v==n-1?`اخترت ${d(v)}، أي أقل بواحد. يبدو أنك نسيت صورة. انظر إلى الأرقام فوق الصور.`:v==n+1?`اخترت ${d(v)}، أي أكثر بواحد. يبدو أنك عددت صورة مرتين.`:`اخترت ${d(v)}، لكن عدد الصور ${d(n)}. عُدّ الصور واحدة واحدة.`}}},
+{id:'cmpw',s:'رياضيات',g:[1,2],t:'مقارنة الأعداد بالكلمات',pre:['count'],gen(l){let a=r(1,[10,20,99][l]),b=r(1,[10,20,99][l]);if(Math.random()<.15)b=a;const rel=a>b?'أكبر من':a<b?'أصغر من':'يساوي';const big=Math.max(a,b),sm=Math.min(a,b);return{ins:'أي كلمة تجعل العبارة صحيحة؟',v:eqd(MD(),a,'_',b),kind:'choice',opts:['أكبر من','أصغر من','يساوي'],ans:rel,rem:'العدد الأكبر هو الذي يأتي متأخراً عند العدّ، وفيه أشياء أكثر.',sol:()=>(big<=20?`<div class="dots">${[a,b].map(x=>`<div><b>${d(x)}</b>${'<i></i>'.repeat(x)}</div>`).join('')}</div>`:'')+eqd(MD(),a,{w:`<span class="fill">${rel}</span>`},b),ex:[a==b?'العددان متساويان':big<=20?`عند العدّ نصل إلى ${d(sm)} أولاً ثم إلى ${d(big)}، إذن ${d(big)} أكبر`:`نقارن العشرات أولاً: ${d(Math.floor(a/10))} و ${d(Math.floor(b/10))}`],why:v=>v=='يساوي'?`العددان مختلفان، فلا يمكن أن يكونا متساويين.`:a==b?`العددان ${d(a)} و ${d(b)} متساويان.`:`اخترت «${v}»، لكن ${d(a)} ${rel} ${d(b)}. انظر إلى عدد النقاط في كل صف.`}}},
+{id:'tenf',s:'رياضيات',g:[1],t:'إكمال العشرة',pre:['count'],gen(l){const n=r(3,9),m=10-n;return{ins:'',v:`<div class="ins">${SAY(`في الإطار ${n} نقاط`)}<span>في الإطار ${d(n)} نقاط.</span></div>${l<2?tframe(n):''}<div class="ins">${SAY('كم نقطة نحتاج لنكمل عشرة؟ أكمل جملة الجمع')}<span>كم نقطة نحتاج لنكمل ${d(10)}؟ أكمل جملة الجمع.</span></div>`+eq(n,'+','B','=',10),kind:'input',ans:m,rem:'الإطار العشري فيه ١٠ مربعات. عدد المربعات الفارغة هو ما نحتاجه لنصل إلى ١٠.',sol:()=>tframe(n,m)+eq(n,'+',{fill:m},'=',10),ex:[`المربعات الفارغة (باللون الأخضر) عددها ${d(m)}`,`${d(n)} + ${d(m)} = ${d(10)}`],why:v=>v==n?`كتبت ${d(v)} وهو عدد النقاط الموجودة. المطلوب عدد المربعات الفارغة.`:v==10?`كتبت ${d(10)} وهو المجموع. المطلوب العدد الناقص قبل علامة =.`:`${d(n)} + ${d(v)} = ${d(n+v)}، وهذا ${n+v>10?'أكثر':'أقل'} من ${d(10)}.`}}},
+{id:'story',s:'رياضيات',g:[1,2],t:'قصص الجمع والطرح',pre:['count'],gen(l){const th=pick(['camel','duck']),nm=th=='camel'?['جمال','الجمال','في الصحراء','ابتعدت','جاءت','جملاً','بقي','أصبح']:['بطات','البطات','في البركة','خرجت','جاءت','بطة','بقيت','أصبحت'];const sub=l==0||(l==2&&Math.random()<.5);let a,b;if(sub){a=r(6,10);b=r(3,Math.min(4,a-3))}else{a=r(3,6);b=r(3,4)}const res=sub?a-b:a+b;const t1=`${nm[2]} ${d(a)} ${nm[0]}.`,t2=sub?`ثم ${nm[3]} ${d(b)} ${nm[0]}.`:`ثم ${nm[4]} ${d(b)} ${nm[0]} أخرى.`;return{ins:'اقرأ القصة.',v:`<div class="scenes">${scard(scene(th,a,b,'stay'),t1)}${scard(scene(th,a,b,sub?'leave':'come'),t2)}</div><div class="ins">${SAY((sub?'اطرح':'اجمع')+' لتعرف كم '+nm[5]+' '+(sub?nm[6]:nm[7]))}<span>${sub?'اطرح':'اجمع'} لتعرف كم ${nm[5]} ${sub?nm[6]:nm[7]}.</span></div>`+eq(a,sub?'−':'+',b,'=','B'),kind:'input',ans:res,rem:sub?'عندما يذهب بعض الأشياء يقلّ عددها، لذلك نطرح.':'عندما تأتي أشياء جديدة يزيد عددها، لذلك نجمع.',sol:()=>eq(a,sub?'−':'+',b,'=',{fill:res}),ex:[sub?`كان عدد ${nm[1]} ${d(a)}، ${nm[3]} ${d(b)}، فبقي ${d(res)}`:`كان عدد ${nm[1]} ${d(a)}، ${nm[4]} ${d(b)}، فأصبح ${d(res)}`],why:v=>sub&&v==a+b?`جمعت العددين، لكن ${nm[1]} ${nm[3]} فعددها ينقص، لذلك نطرح.`:!sub&&v==a-b?`طرحت، لكن ${nm[1]} ${nm[4]} فعددها يزيد، لذلك نجمع.`:v==a?`كتبت العدد الأول ${d(a)} ولم ${sub?'تطرح':'تجمع'} ${d(b)}.`:`${d(a)} ${sub?'−':'+'} ${d(b)} لا يساوي ${d(v)}. عُدّ ${nm[1]} في الصورة الثانية.`}}},
+{id:'add',s:'رياضيات',g:[1,2,3],t:'جمع الأعداد',pre:['story'],gen(l){const [a,b]=[[r(1,9),r(1,9)],[r(15,68),r(15,29)],[r(120,899),r(120,899)]][l],s=a+b;const why=v=>v==digitsNoCarry(a,b)&&v!=s?'جمعت كل منزلة صحيحاً، لكن نسيت إضافة الرقم المحمول (١) إلى المنزلة التالية. انظر إلى الرقم الأحمر في الحل.':v==Math.abs(a-b)?'طرحت بدل أن تجمع. انتبه إلى إشارة +.':Math.abs(v-s)==1?'الناتج قريب جداً، الفرق واحد فقط. أعد العدّ بهدوء.':`${d(v)} ليس ناتج الجمع. الناتج الصحيح ${d(s)}.`;return l==0?{ins:'اجمع.',v:eq(a,'+',b,'=','B'),kind:'input',ans:s,rem:'في الجمع نبدأ بالعدد الأكبر ونعدّ إلى الأمام.',sol:()=>eq(a,'+',b,'=',{fill:s}),ex:[`نبدأ من ${d(Math.max(a,b))} ونعدّ إلى الأمام ${d(Math.min(a,b))}`],why}:{ins:'اجمع.',v:col(a,b,'+'),kind:'input',ans:s,rem:'نجمع الآحاد أولاً ثم العشرات ثم المئات. إذا زاد مجموع منزلة على ٩ نكتب الآحاد ونحمل ١ إلى المنزلة التالية.',sol:()=>col(a,b,'+',s),ex:['نبدأ بالآحاد، والرقم الأحمر هو الرقم المحمول',`الناتج ${d(s)}`],why}}},
+{id:'sub',s:'رياضيات',g:[1,2,3],t:'طرح الأعداد',pre:['story'],gen(l){let [a,b]=[[r(5,18),r(1,9)],[r(31,99),r(12,29)],[r(300,999),r(101,299)]][l];if(b>a)[a,b]=[b,a];const s=a-b;const why=v=>v==digitsAbs(a,b)&&v!=s?'في منزلة الآحاد طرحت الرقم الأصغر من الأكبر. الصحيح أن نستلف عشرة من منزلة العشرات عندما يكون الرقم العلوي أصغر.':v==a+b?'جمعت بدل أن تطرح. انتبه إلى إشارة −.':`للتحقق نجمع: ${d(v)} + ${d(b)} = ${d(v+b)}، وهذا لا يساوي ${d(a)}.`;return l==0?{ins:'اطرح.',v:eq(a,'−',b,'=','B'),kind:'input',ans:s,rem:'في الطرح نبدأ من العدد الأول ونعدّ إلى الخلف.',sol:()=>eq(a,'−',b,'=',{fill:s}),ex:[`نبدأ من ${d(a)} ونعدّ إلى الخلف ${d(b)}`],why}:{ins:'اطرح.',v:col(a,b,'−'),kind:'input',ans:s,rem:'نطرح الآحاد أولاً. إذا كان الرقم العلوي أصغر من السفلي نستلف عشرة من المنزلة التالية.',sol:()=>col(a,b,'−',s),ex:[`للتحقق: ${d(s)} + ${d(b)} = ${d(a)}`],why}}},
+{id:'mul',s:'رياضيات',g:[2,3,4,5],t:'الضرب',pre:['add'],gen(l){const a=[r(2,5),r(2,10),r(12,49)][l],b=[r(1,5),r(2,10),r(2,9)][l],s=a*b;const why=v=>v==a+b?'جمعت العددين بدل أن تضربهما.':Math.abs(v-s)==a||Math.abs(v-s)==b?`أخطأت في جدول الضرب بمقدار ${d(Math.abs(v-s))}. ${d(a)} × ${d(b)} = ${d(s)}.`:`${d(v)} ليس ناتج الضرب.`;return l<2?{ins:'اضرب.',v:eq(a,'×',b,'=','B'),kind:'input',ans:s,rem:'الضرب جمع متكرر: ٣ × ٤ يعني أن نجمع ٣ أربع مرات.',sol:()=>eq(a,'×',b,'=',{fill:s}),ex:[`${Array(b).fill(d(a)).join(' + ')} = ${d(s)}`],why}:{ins:'اضرب.',v:col(a,b,'×'),kind:'input',ans:s,rem:'نضرب الآحاد ثم العشرات ثم نجمع الناتجين.',sol:()=>col(a,b,'×',s),ex:[`${d(a%10)} × ${d(b)} = ${d((a%10)*b)}، و ${d(a-a%10)} × ${d(b)} = ${d((a-a%10)*b)}`,`نجمع: ${d(s)}`],why}}},
+{id:'div',s:'رياضيات',g:[3,4,5,6],t:'القسمة',pre:['mul'],gen(l){const b=[r(2,5),r(2,9),r(3,9)][l],q=[r(1,5),r(2,10),r(11,30)][l];return{ins:'اقسم.',v:eq(b*q,'÷',b,'=','B'),kind:'input',ans:q,rem:'القسمة عكس الضرب: نسأل أي عدد نضربه في المقسوم عليه فيعطينا العدد الأول.',sol:()=>eq(b*q,'÷',b,'=',{fill:q}),ex:[`${d(b)} × ${d(q)} = ${d(b*q)}`],why:v=>`للتحقق: ${d(b)} × ${d(v)} = ${d(b*v)}، وليس ${d(b*q)}.`}}},
+{id:'place',s:'رياضيات',g:[2,3,4,5],t:'القيمة المنزلية',pre:['count'],gen(l){let n;do{n=[r(11,99),r(111,999),r(1111,9999)][l]}while(String(n).includes('0'));const s=String(n),j=r(0,s.length-1),i=s.length-1-j,dg=+s[j],v=dg*10**i,nm=['الآحاد','العشرات','المئات','الألوف'];const num=`<bdi class="n">${[...s].map((x,k)=>k==j?`<mark>${d(x)}</mark>`:d(x)).join('')}</bdi>`;return{ins:'ما قيمة الرقم المظلّل؟',v:`<div class="big">${num}</div>`,kind:'choice',opts:shuf([v,...shuf([dg,dg*10,dg*100,dg*1000].filter(x=>x!=v)).slice(0,2)]),ans:v,rem:'قيمة الرقم تعتمد على منزلته: الآحاد × ١، العشرات × ١٠، المئات × ١٠٠، الألوف × ١٠٠٠.',sol:()=>eq(dg,'×',10**i,'=',{fill:v}),ex:[`الرقم ${d(dg)} في منزلة ${nm[i]}`],why:x=>x==dg&&i>0?`كتبت الرقم نفسه ${d(dg)}، لكنه في منزلة ${nm[i]} فقيمته أكبر.`:`${d(x)} تكون قيمته لو كان الرقم في منزلة أخرى. عُدّ المنازل من اليمين: آحاد، عشرات، مئات.`}}},
+{id:'frac',s:'رياضيات',g:[3,4,5,6],t:'مقارنة الكسور',pre:['cmpw'],gen(l){let a,b,c,e;if(l==0){b=e=r(3,8);a=r(1,b-1);c=r(1,b-1)}else if(l==1){a=c=r(1,3);b=r(a+1,8);e=r(a+1,8)}else{b=r(2,9);e=r(2,9);a=r(1,b-1);c=r(1,e-1)}const x=a*e,y=c*b,ans=x>y?'أكبر من':x<y?'أصغر من':'يساوي';return{ins:'أي كلمة تجعل العبارة صحيحة؟',v:eq({f:[a,b,l<2]},'_',{f:[c,e,l<2]}),kind:'choice',opts:['أكبر من','أصغر من','يساوي'],ans,rem:l==0?'إذا تساوى المقامان، فالكسر الأكبر هو صاحب البسط الأكبر.':l==1?'إذا تساوى البسطان، فالكسر الأكبر هو صاحب المقام الأصغر، لأن القطع أكبر.':'نضرب تبادلياً ثم نقارن الناتجين.',sol:()=>eq({f:[a,b,1]},{w:`<span class="fill">${ans}</span>`},{f:[c,e,1]}),ex:l==2?[`${d(a)} × ${d(e)} = ${d(x)}، و ${d(c)} × ${d(b)} = ${d(y)}`]:['قارن الأجزاء الملوّنة في الشريطين'],why:v=>l==1&&v!='يساوي'?'يبدو أنك ظننت أن المقام الأكبر يعني كسراً أكبر. العكس صحيح: كلما كبر المقام صغرت القطعة.':`اخترت «${v}». انظر إلى الأجزاء الملوّنة: أيها يغطي مساحة أكبر؟`}}},
+{id:'word',s:'رياضيات',g:[2,3,4,5,6],t:'مسائل من الحياة',pre:['add','sub'],gen(l){const p=who(),c=C().c;let q,a,op,x,y;if(l==0){x=r(3,15);y=r(2,9);a=x+y;op='+';q=`مع ${p.n} ${d(x)} ${c}، و${p.x('أعطاه','أعطاها')} الوالد ${d(y)} ${c}. كم أصبح ${p.x('معه','معها')}؟`}else if(l==1){x=r(20,90);y=r(5,x-3);a=x-y;op='−';q=`مع ${p.n} ${d(x)} ${c}، ${p.x('اشترى','اشترت')} كتاباً بـ ${d(y)} ${c}. كم بقي ${p.x('معه','معها')}؟`}else{x=r(3,9);y=r(2,12);a=x*y;op='×';q=`${p.x('اشترى','اشترت')} ${p.n} ${d(x)} دفاتر، ثمن الدفتر الواحد ${d(y)} ${c}. كم ${p.x('دفع','دفعت')}؟`}return{ins:'حُلّ المسألة.',v:`<div class="withsay">${SAY(q)}<p class="sent">${q}</p></div>`+eqd('rtl','B',{w:c}),kind:'input',ans:a,rem:'نبحث في المسألة عن الكلمة التي تخبرنا بالعملية: «أعطى» زيادة، «اشترى» نقص، «الواحد» مع عدد متكرر ضرب.',sol:()=>eq(x,op,y,'=',{fill:a}),ex:[op=='+'?'«أعطاه» تعني زيادة، إذن نجمع':op=='−'?'الشراء ينقص المال، إذن نطرح':'السعر يتكرر بعدد الدفاتر، إذن نضرب'],why:v=>op=='−'&&v==x+y?'جمعت، لكن الشراء ينقص المال فنطرح.':op=='+'&&v==x-y?'طرحت، لكن العطاء يعني أن المال زاد فنجمع.':op=='×'&&v==x+y?'جمعت عدد الدفاتر مع السعر، والصحيح أن نضربهما.':`العملية صحيحة لكن الحساب خطأ: ${d(x)} ${op} ${d(y)} = ${d(a)}.`}}},
+{id:'money',s:'رياضيات',g:[3,4,5],need:1,t:'العملة وأجزاؤها',pre:['mul'],gen(l){const c=C();let v,s,a,ex;if(l==0){const x=r(1,9);a=x*c.k;v=[x,{w:c.big},'=','B',{w:c.sm}];s=[x,{w:c.big},'=',{fill:a},{w:c.sm}];ex=[`${d(x)} × ${d(c.k)} = ${d(a)}`]}else if(l==1){const x=r(1,9),y=c.k==1000?r(1,19)*50:r(1,19)*5;a=x*c.k+y;v=[x,{w:c.big},'+',y,{w:c.sm},'=','B',{w:c.sm}];s=[x,{w:c.big},'+',y,{w:c.sm},'=',{fill:a},{w:c.sm}];ex=[`${d(x)} ${c.big} = ${d(x*c.k)} ${c.sm}`,`نضيف ${d(y)}: ${d(a)}`]}else{const x=r(2,9)*c.k+(c.k==1000?r(1,9)*100:r(1,9)*10);a=x/c.k;v=[x,{w:c.sm},'=','B',{w:c.big}];s=[x,{w:c.sm},'=',{fill:a},{w:c.big}];ex=[`${d(x)} ÷ ${d(c.k)} = ${d(a)}`]}return{ins:'أكمل.',v:eqd('rtl',...v),kind:'input',ans:a,rem:`الـ${c.big} الواحد = ${d(c.k)} ${c.sm}. من ${c.big} إلى ${c.sm} نضرب، ومن ${c.sm} إلى ${c.big} نقسم.`,sol:()=>eqd('rtl',...s),ex,why:x=>c.k==1000&&l<2&&x*10==a?`يبدو أنك اعتبرت الـ${c.big} = ${d(100)} ${c.sm}، والصحيح ${d(1000)}.`:`راجع التحويل: الـ${c.big} = ${d(c.k)} ${c.sm}.`}}},
+{id:'dec',s:'رياضيات',g:[4,5,6],t:'الكسور العشرية',pre:['add'],gen(l){let x,y,a,op='+';if(l==0){x=r(1,8);y=r(1,9-x);a=(x+y)/10;x/=10;y/=10}else if(l==1){x=r(11,99);y=r(11,99);a=(x+y)/10;x/=10;y/=10}else{x=r(300,999);y=r(101,x-50);a=(x-y)/100;x/=100;y/=100;op='−'}a=+a.toFixed(2);return{ins:op=='+'?'اجمع.':'اطرح.',v:eq(x,op,y,'=','B'),kind:'input',ans:a,rem:'نكتب العددين بحيث تكون الفاصلتان تحت بعضهما، ثم نحسب كالأعداد الكاملة.',sol:()=>eq(x,op,y,'=',{fill:a}),ex:['الفاصلة في الناتج تحت الفاصلتين'],why:v=>Math.abs(v-a*10)<1e-9||Math.abs(v-a*100)<1e-9||Math.abs(v-a/10)<1e-9?'الأرقام صحيحة لكن الفاصلة في المكان الخطأ.':'راجع الحساب منزلة منزلة.'}}},
+{id:'nextn',s:'رياضيات',g:[1,2],t:'العدّ التالي والتنازلي',pre:['count'],gen(l){const max=[10,20,100][l],back=l>0&&Math.random()<.5,a=back?r(4,max):r(1,max-3),seq=back?[a,a-1,a-2]:[a,a+1,a+2],ans=back?a-3:a+3,t=[];seq.forEach(x=>t.push(x,'،'));return{ins:back?'أكمل العدّ التنازلي.':'ما العدد التالي؟',v:eq(...t,'B'),kind:'input',ans,rem:back?'في العدّ التنازلي ننقص واحداً في كل مرة.':'في العدّ التصاعدي نزيد واحداً في كل مرة.',sol:()=>eq(...t,{fill:ans}),ex:[back?`بعد ${d(seq[2])} ننقص واحداً فنصل إلى ${d(ans)}`:`بعد ${d(seq[2])} نزيد واحداً فنصل إلى ${d(ans)}`],why:v=>v==seq[2]?`كتبت آخر عدد مكتوب (${d(v)}). المطلوب العدد الذي يأتي بعده.`:back&&v==seq[2]+1?'عددت إلى الأمام، لكن الأعداد هنا تنقص.':!back&&v==seq[2]-1?'عددت إلى الخلف، لكن الأعداد هنا تزيد.':`بعد ${d(seq[2])} يأتي ${d(ans)}، وليس ${d(v)}.`}}},
+{id:'patt',s:'رياضيات',g:[1,2],t:'الأنماط',pre:['count'],gen(l){const P=shuf(['apple','ball','fish','sun','flower','car','duck']).slice(0,3),unit=[[0,1],pick([[0,1,2],[0,0,1]]),pick([[0,1,1,2],[0,0,1,1],[0,1,2,2]])][l],shown=unit.length*2+r(0,unit.length-1),ans=P[unit[shown%unit.length]],row=Array.from({length:shown},(_,i)=>P[unit[i%unit.length]]);const strip=f=>`<div class="patt">${row.map(x=>IC(x)).join('')}${f?`<span class="q fillq">${IC(ans,50)}</span>`:'<span class="q">؟</span>'}</div>`;return{ins:'ما الذي يأتي بعد ذلك في النمط؟',v:strip(0),kind:'pic',opts:P,pic:Object.fromEntries(P.map(x=>[x,x])),fmtName:x=>AN[x],ans,rem:'النمط مجموعة أشياء تتكرر بالترتيب نفسه. نبحث عن الجزء الذي يتكرر ثم نكمله.',sol:()=>strip(1),ex:[`الجزء المتكرر: ${unit.map(i=>AN[P[i]]).join('، ')}`],why:v=>`النمط يتكرر هكذا: ${unit.map(i=>AN[P[i]]).join('، ')}، ثم نعيد من البداية. بعد «${AN[row[row.length-1]]}» يأتي «${AN[ans]}» وليس «${AN[v]}».`}}},
+{id:'shape',s:'رياضيات',g:[1,2],t:'الأشكال الهندسية',pre:[],gen(l){const pool=[['دائرة','دائرة','<circle cx="50" cy="50" r="40"/>','ليس لها أضلاع ولا رؤوس، وحافتها منحنية'],['مربع','مربع','<rect x="12" y="12" width="76" height="76" rx="3"/>','له ٤ أضلاع متساوية و٤ رؤوس'],['مثلث','مثلث','<path d="M50 8L94 88H6z"/>','له ٣ أضلاع و٣ رؤوس'],['مستطيل','مستطيل','<rect x="4" y="26" width="92" height="48" rx="3"/>','له ٤ أضلاع: ضلعان طويلان وضلعان قصيران'],['شكل بيضاوي','بيضاوي','<ellipse cx="50" cy="50" rx="46" ry="28"/>','منحنٍ مثل الدائرة لكنه ممدود'],['شكل خماسي','خماسي','<path d="M50 6L94 38 77 90H23L6 38z"/>','له ٥ أضلاع و٥ رؤوس']].slice(0,[3,4,6][l]),sh=pick(pool),col=pick(['#ff8a3d','#3b6fe0','#1f9d66','#e8558e','#ffb703']),rot=l==2&&sh[0]=='مثلث'?r(-30,30):0,D=Object.fromEntries(pool.map(x=>[x[0],x[3]]));return{ins:'ما اسم هذا الشكل؟',v:`<svg class="shape" viewBox="0 0 100 100" aria-label="شكل"><g fill="${col}" stroke="#2b2d42" stroke-width="2.5" transform="rotate(${rot} 50 50)">${sh[2]}</g></svg>`,kind:'choice',opts:shuf([sh[0],...shuf(pool.filter(x=>x!=sh).map(x=>x[0])).slice(0,2)]),ans:sh[0],rem:pool.map(x=>`ال${x[1]} ${x[3]}.`).join(' '),sol:()=>`<div class="withsay"><svg class="shape" viewBox="0 0 100 100"><g fill="${col}" stroke="#2b2d42" stroke-width="2.5" transform="rotate(${rot} 50 50)">${sh[2]}</g></svg><span class="big">${sh[0]}</span></div>`,ex:[`هذا الشكل ${sh[3]}`],why:v=>`${v} ${D[v]}، أما هذا الشكل ف${sh[3]}، لذلك هو ${sh[0]}.`}}},
+{id:'clock',s:'رياضيات',g:[1,2,3],t:'قراءة الساعة',pre:['count'],gen(l){const h=r(1,12),m=[0,30,pick([15,45])][l],T=(H,M)=>`${H}:${String(M).padStart(2,'0')}`,ans=T(h,m),sw=T(m?m/5:12,h*5%60),o=shuf([...new Set([ans,T(h%12+1,m),sw])]).slice(0,3);if(!o.includes(ans))o[0]=ans;const clk=()=>{const nums=Array.from({length:12},(_,i)=>{const a=(i+1)*Math.PI/6;return`<text x="${80+60*Math.sin(a)}" y="${86-60*Math.cos(a)}" text-anchor="middle" font-size="17" font-weight="700" fill="#2b2d42">${d(i+1)}</text>`}).join('');const ha=((h%12)+m/60)*30,ma=m*6;return`<svg class="clock" viewBox="0 0 160 160" aria-label="ساعة"><circle cx="80" cy="80" r="76" fill="#ffc93c"/><circle cx="80" cy="80" r="68" fill="#fff"/>${nums}<line x1="80" y1="80" x2="80" y2="44" stroke="#e5533d" stroke-width="7" stroke-linecap="round" transform="rotate(${ha} 80 80)"/><line x1="80" y1="80" x2="80" y2="24" stroke="#3b6fe0" stroke-width="4.5" stroke-linecap="round" transform="rotate(${ma} 80 80)"/><circle cx="80" cy="80" r="6" fill="#2b2d42"/></svg>`};return{ins:'كم الساعة؟',v:clk(),kind:'choice',opts:shuf(o),fmt:x=>`<bdi dir="ltr">${d(x.split(':')[0])}:${d(x.split(':')[1])}</bdi>`,ans,rem:'العقرب القصير (الأحمر) يدل على الساعات، والعقرب الطويل (الأزرق) يدل على الدقائق. عندما يشير الطويل إلى ١٢ تكون الساعة تماماً، وعندما يشير إلى ٦ تكون الساعة والنصف.',sol:clk,ex:[`العقرب القصير عند ${d(h)}${m?' أو بعده بقليل':''}، والطويل عند ${d(m?m/5:12)}`,m==0?`إذن الساعة ${d(h)} تماماً`:m==30?`إذن الساعة ${d(h)} والنصف`:`إذن الساعة ${d(h)} و${d(m)} دقيقة`],why:v=>v==sw?'خلطت بين العقربين. العقرب القصير الأحمر للساعات، والطويل الأزرق للدقائق.':`في الساعة والنصف يكون العقرب القصير بين رقمين، ونقرأ الرقم الأصغر الذي تجاوزه (${d(h)}).`}}},
+{id:'picsort',s:'لغة عربية',g:[1],t:'تصنيف الصور',pre:[],gen(l){const n=[3,4,6][l],an=PICS.filter(p=>ANIM.includes(p[1])),no=PICS.filter(p=>!ANIM.includes(p[1])),k=r(1,n-1),ps=shuf([...shuf(an).slice(0,k),...shuf(no).slice(0,n-k)]);return{ins:'اسحب كل صورة إلى الصندوق المناسب.',say:'اسحب كل صورة إلى الصندوق المناسب: حيوانات، أو ليست حيوانات',v:'',kind:'sort',items:ps.map(p=>p[0]),pic:Object.fromEntries(ps.map(p=>[p[0],p[1]])),bins:['حيوانات','ليست حيوانات'],cat:x=>ANIM.includes(PICS.find(p=>p[0]==x)[1])?0:1,rem:'الحيوان كائن حيّ يتحرك ويأكل ويتنفس، مثل القطة والسمكة. أما الأشياء مثل الكرة والسيارة فليست حيوانات.',ex:[],why:pl=>ps.filter((p,i)=>pl[i]!=(ANIM.includes(p[1])?0:1)).map(p=>`«${p[0]}» ${ANIM.includes(p[1])?'حيوان، فمكانها في صندوق «حيوانات»':'ليست حيواناً، فمكانها في صندوق «ليست حيوانات»'}.`).join(' ')}}},
+{id:'build',s:'لغة عربية',g:[1,2],t:'تكوين الكلمة من حروفها',pre:['first'],gen(l){const ws=PICS.filter(p=>p[0].length==[3,4,5][l]),[w,ic]=pick(ws.length?ws:PICS),items=shuf([...w]);return{ins:'اسحب الحروف لتكوّن اسم الصورة.',say:'اسحب الحروف لتكوّن اسم الصورة: '+w,v:`<div class="withsay">${SAY(w)}${IC(ic,120)}</div>`,kind:'build',word:w,items,rem:'نقول الكلمة ببطء ونسمع أصواتها بالترتيب، ونبدأ الكتابة من اليمين.',sol:()=>`<div class="withsay">${IC(ic,70)}<div class="slots">${[...w].map(ch=>`<div class="slot ok"><span class="lt">${ch}</span></div>`).join('')}</div><span class="big">${w}</span></div>`,ex:[`نسمع: ${[...w].join(' ـ ')}`,`فتصبح الكلمة: ${w}`],why:pl=>{const bad=[...w].map((ch,j)=>{const i=pl.findIndex(x=>x===j);return items[i]==ch?null:`المكان ${d(j+1)} من اليمين يجب أن يكون فيه حرف «${ch}»`}).filter(Boolean);return bad.join('، ')+'. ابدأ من اليمين: أول صوت نسمعه في الكلمة هو أول حرف.'}}}},
+{id:'dots',s:'لغة عربية',g:[1],t:'تصنيف الحروف',pre:[],gen(l){const n=[3,4,6][l],k=r(1,n-1);const items=shuf([...shuf(DOT).slice(0,k),...shuf(NODOT).slice(0,n-k)]);const cat=x=>DOT.includes(x)?0:1;return{ins:'صنّف الحروف.',say:'صنّف الحروف: حروف لها نقاط، وحروف بلا نقاط. اضغط على الحرف ثم على الصندوق',v:'<p style="margin:0;color:var(--mute)">اضغط على الحرف، ثم اضغط على الصندوق المناسب.</p>',kind:'sort',items,bins:['حروف لها نقاط','حروف بلا نقاط'],cat,rem:'بعض الحروف لها نقاط فوقها أو تحتها مثل ب ت ن، وبعضها بلا نقاط مثل ا د ر.',ex:[],why:pl=>items.filter((x,i)=>pl[i]!=cat(x)).map(x=>`الحرف «${x}» ${cat(x)==0?'فيه نقاط، فمكانه في صندوق «حروف لها نقاط»':'ليس فيه نقاط، فمكانه في صندوق «حروف بلا نقاط»'}.`).join(' ')}}},
+{id:'haraka',s:'لغة عربية',g:[1],t:'الحركات القصيرة',pre:[],gen(l){const L=pick([...'بتدرسكمنلف']),h=pick(HR);return{ins:'ما الحركة على الحرف؟',v:`<div class="withsay">${SAY(L+h[0])}<span class="huge">${L}${h[0]}</span></div>`,kind:'choice',opts:HR.map(x=>x[1]),ans:h[1],rem:'الفتحة خط صغير فوق الحرف مثل بَ، والضمة واو صغيرة فوق الحرف مثل بُ، والكسرة خط صغير تحت الحرف مثل بِ.',sol:()=>`<div class="opts">${HR.map(x=>`<div style="text-align:center"><span class="huge" style="font-size:60px;display:block${x==h?';outline:3px solid var(--good)':''}">${L}${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div>`,ex:[`على الحرف ${h[2]}، إذن هي ${h[1]}`],why:v=>`الحركة على الحرف ${h[2]}. أما ال${v} فهي ${HR.find(x=>x[1]==v)[2]}.`}}},
+{id:'first',s:'لغة عربية',g:[1],t:'الصوت الأول في الكلمة',pre:['haraka'],gen(l){const Ls=Object.keys(LN).filter(L=>PICS.some(p=>p[0][0]==L)),L=pick(Ls),right=pick(PICS.filter(p=>p[0][0]==L)),others=shuf(PICS.filter(p=>p[0][0]!=L)).slice(0,2),all=shuf([right,...others]);return{ins:`اختر الصورة التي تبدأ بحرف «${L}».`,say:`اختر الصورة التي تبدأ بحرف ${LN[L]}`,v:`<div class="withsay">${SAY(all.map(p=>p[0]).join('، '))}<span style="color:var(--mute)">استمع إلى أسماء الصور</span></div>`,kind:'pic',opts:all.map(p=>p[0]),pic:Object.fromEntries(all.map(p=>[p[0],p[1]])),ans:right[0],rem:'الكلمة تتكون من أصوات. نقول الكلمة ببطء ونسمع أول صوت فيها.',sol:()=>`<div class="opts">${all.map(p=>`<div style="text-align:center">${IC(p[1],70)}<div class="big" style="font-size:30px">${hlFirst(p[0])}</div></div>`).join('')}</div>`,ex:[`«${right[0]}» تبدأ بحرف «${L}»`],why:v=>`«${v}» تبدأ بحرف «${v[0]}» وليس «${L}». قلها ببطء واسمع أول صوت.`}}},
+{id:'picword',s:'لغة عربية',g:[1,2],t:'الكلمة المناسبة للصورة',pre:['first'],gen(l){const right=pick(PICS);let pool=shuf(l==0?PICS.filter(p=>p[0][0]!=right[0][0]):PICS.filter(p=>p[0]!=right[0]));if(l>0)pool=[...pool.filter(p=>p[0][0]==right[0][0]),...pool.filter(p=>p[0][0]!=right[0][0])];const opts=shuf([right[0],pool[0][0],pool[1][0]]);return{ins:'أي كلمة تناسب الصورة؟',v:`<div class="withsay">${IC(right[1],150)}</div>`,kind:'choice',opts,ans:right[0],rem:'ننظر إلى الصورة ونقول اسمها، ثم نقرأ كل كلمة ونقارن أصواتها.',sol:()=>`<div class="withsay">${IC(right[1],90)}<span class="big">${hlFirst(right[0])}</span></div>`,ex:[`الصورة هي «${right[0]}»`],why:v=>v[0]==right[0][0]?`«${v}» تبدأ بالحرف نفسه «${v[0]}»، لكن بقية حروفها مختلفة. اقرأ الكلمة كلها.`:`«${v}» تبدأ بحرف «${v[0]}»، أما «${right[0]}» فتبدأ بحرف «${right[0][0]}».`}}},
+{id:'sent',s:'لغة عربية',g:[1,2,3],t:'إكمال الجملة',pre:['picword'],gen(l){const [s,ans,w]=pick(SEN),fill=x=>s.replace('___',x).replace(' .','.');return{ins:'أي كلمة تجعل للجملة معنى صحيحاً؟',v:`<div class="withsay">${SAY(s.replace('___','...'))}<p class="sent">${s.replace('___','<span class="blank"></span>')}</p></div>`,kind:'choice',opts:shuf([ans,...w]),ans,rem:'نقرأ الجملة مع كل كلمة، ونختار الكلمة التي تجعل لها معنى صحيحاً.',sol:()=>`<p class="sent">${s.replace('___',`<span class="fill">${ans}</span>`).replace(' .','.')}</p>`,ex:[],why:v=>`اقرأ الجملة باختيارك: «${fill(v)}». هذه الجملة ليس لها معنى صحيح.`}}},
+{id:'wtype',s:'لغة عربية',g:[1,2,3,4],t:'الاسم والفعل والحرف',pre:['sent'],gen(l){const sn=pick(WT[l]),i=r(0,sn.length-1),[w,k]=sn[i];return{ins:'ما نوع الكلمة المظلّلة؟',v:`<p class="sent">${sn.map((x,j)=>j==i?`<mark>${x[0]}</mark>`:x[0]).join(' ')}.</p>`,kind:'choice',opts:['اسم','فعل','حرف'],ans:k,rem:WX.اسم+' '+WX.فعل+' '+WX.حرف,ex:[],sol:()=>`<p class="sent">«${w}» ${k}</p>`,why:v=>`${WX[k]} لذلك «${w}» ${k} وليست ${v}.`}}},
+{id:'gender',s:'لغة عربية',g:[1,2,3],t:'المذكّر والمؤنّث',pre:[],gen(l){const [m,f]=pick(GEN.slice(l*3,l*3+4));return{ins:'ما مؤنّث الكلمة؟',v:`<div class="big">${m}</div>`,kind:'choice',opts:wordsOpts(f,GEN.map(x=>x[1])),ans:f,rem:'نؤنّث الكلمة غالباً بإضافة تاء مربوطة (ة) في آخرها، وبعض الكلمات لها مؤنّث بصيغة مختلفة مثل أحمر وحمراء.',sol:()=>`<p class="sent">${m} ← ${f}</p>`,ex:[],why:v=>`«${v}» مؤنّث كلمة أخرى. مؤنّث «${m}» هو «${f}».`}}},
+{id:'plural',s:'لغة عربية',g:[2,3,4,5],t:'المفرد والجمع',pre:['gender'],gen(l){const [s,p]=pick(PL[l]);return{ins:'اختر جمع الكلمة.',v:`<div class="big">${s}</div>`,kind:'choice',opts:wordsOpts(p,PL.flat().map(x=>x[1])),ans:p,rem:'الجمع يدل على ثلاثة أو أكثر.',sol:()=>`<p class="sent">${s} ← ${p}</p>`,ex:[`جرّب في جملة: هذا ${s}، وهذه ${p}`],why:v=>`«${v}» جمع كلمة أخرى، وليس جمع «${s}».`}}},
+{id:'lam',s:'لغة عربية',g:[1,2],t:'اللام الشمسية والقمرية',pre:['haraka'],gen(l){const k=pick(['ش','ق']),w=pick(SQ[k][l]);return{ins:'هل اللام في الكلمة شمسية أم قمرية؟',v:`<div class="withsay">${SAY(w)}<span class="big">ا<span class="hl">ل&zwj;</span>&zwj;${w.slice(2)}</span></div>`,kind:'choice',opts:['شمسية','قمرية'],ans:k=='ش'?'شمسية':'قمرية',rem:'اللام الشمسية تُكتب ولا تُنطق ويُشدَّد الحرف بعدها مثل الشّمس، واللام القمرية تُكتب وتُنطق مثل القَمر.',sol:()=>`<p class="sent">${w}</p>`,ex:[],why:v=>k=='ش'?`في «${w}» لا ننطق اللام ونشدّد الحرف بعدها، إذن هي شمسية.`:`في «${w}» ننطق اللام واضحة، إذن هي قمرية.`}}},
+{id:'opp',s:'لغة عربية',g:[1,2,3,4,5,6],t:'الأضداد',pre:[],gen(l){const [a,b]=pick(OP[l]);return{ins:'ما ضدّ الكلمة؟',v:`<div class="big">${a}</div>`,kind:'choice',opts:wordsOpts(b,OP.flat().map(x=>x[1])),ans:b,rem:'الضدّ هو الكلمة ذات المعنى المعاكس.',sol:()=>`<p class="sent">${a} ≠ ${b}</p>`,ex:[],why:v=>`«${v}» ليست عكس «${a}». فكّر: ما الكلمة التي معناها عكس «${a}»؟`}}}
+];
+
+let st={q:0,streak:0,t0:Date.now(),item:null,lock:false,sel:null,pl:[],pick:null};
+const $=id=>document.getElementById(id);
+const ORD=['الأول','الثاني','الثالث','الرابع','الخامس','السادس'];
+const lvl=s=>s<40?0:s<80?1:2;
+const gain=s=>s<40?10:s<70?7:s<90?4:2;
+const loss=s=>s<40?4:s<70?6:s<90?8:10;
+const zone=s=>s>=100?'أتقنت المهارة':s>=90?'منطقة التحدّي':s>=70?'كفاءة جيدة':'تعلّم وبناء الأساس';
+const avail=g=>SK.filter(k=>k.g.includes(g)&&(!k.need||C().k));
+const skill=()=>SK.find(k=>k.id==S.cur);
+const codeOf=k=>{const ks=avail(S.grade).filter(x=>x.s==k.s);return`${k.s=='رياضيات'?'ر':'ع'}.${d(ks.indexOf(k)+1)}`};
+const show=v=>typeof v=='number'?d(v):v;
+const sortBins=it=>`<div class="bins">${it.bins.map((b,j)=>`<div class="bin"><h5>${b}</h5><div class="sortt">${it.items.filter(x=>it.cat(x)==j).map(x=>`<span class="lt ok${it.pic?' pt':''}">${it.pic?IC(it.pic[x]):x}</span>`).join('')}</div></div>`).join('')}</div>`;
+
+function grades(){const c=C();$('ctry').innerHTML=Object.entries(CT).map(([k,v])=>`<option value="${k}"${k==S.country?' selected':''}>${v.n}</option>`).join('');$('grades').innerHTML=Array.from({length:c.g},(_,i)=>`<button class="chip" data-g="${i+1}" aria-pressed="${S.grade==i+1}">${ORD[i]}</button>`).join('');$('zones').innerHTML=[['#9fb3ee',`من ${d(0)} إلى ${d(69)}: تعلّم وبناء الأساس`],['var(--blue)',`من ${d(70)} إلى ${d(89)}: كفاءة جيدة`],['var(--sun)',`من ${d(90)} إلى ${d(99)}: منطقة التحدّي`],['var(--good)',`${d(100)}: إتقان كامل`]].map(([c,t])=>`<div><i style="background:${c}"></i>${t}</div>`).join('');document.body.classList.toggle('ea',!c.w)}
+function skills(){const list=avail(S.grade);$('skills').innerHTML=`<h2>مهارات الصف ${ORD[S.grade-1]}</h2>${C().st?`<p class="stage">${C().st}</p>`:''}`+['رياضيات','لغة عربية'].map(sub=>{const ks=list.filter(k=>k.s==sub);if(!ks.length)return'';return`<div class="subj">${sub}</div>`+ks.map(k=>{const v=S.sc[k.id]||0;return`<button class="sk" data-id="${k.id}" aria-current="${k.id==S.cur}"><span class="code">${codeOf(k)}</span><b>${k.t}</b><span class="sc">${v?d(v):'—'}</span><span class="mini"><i class="${v>=100?'m':''}" style="width:${v}%"></i></span></button>`}).join('')}).join('')}
+function dial(){const v=S.sc[S.cur]||0;$('score').textContent=d(v);$('arc').style.strokeDashoffset=326.7*(1-v/100);$('arc').style.stroke=v>=100?'var(--good)':v>=90?'var(--sun)':'var(--blue)';$('zone').textContent=zone(v);$('stQ').textContent=d(st.q);$('stS').textContent=d(st.streak);$('stT').textContent=d(Math.floor((Date.now()-st.t0)/60000))}
+function tile(it,i,cls){const x=it.items[i];return`<button type="button" class="lt${it.pic?' pt':''}${cls?' '+cls:''}" data-t="${i}" aria-pressed="${st.pick===i}" aria-label="${esc(x)}">${it.pic?IC(it.pic[x]):x}</button>`}
+function controls(it){
+  const pool=!it.items||it.items.every((x,i)=>st.pl[i]!=null)?'':`<div class="withsay">${SAY(it.items.join('، '))}<div class="sortt" data-drop="pool">${it.items.map((x,i)=>st.pl[i]==null?tile(it,i):'').join('')}</div></div>`;
+  if(it.kind=='sort')return pool+`<div class="bins">${it.bins.map((b,j)=>`<div class="bin" data-drop="${j}" role="button" tabindex="0" aria-label="${b}"><h5>${b}</h5><div class="sortt">${it.items.map((x,i)=>st.pl[i]===j?tile(it,i):'').join('')}</div></div>`).join('')}</div>`;
+  if(it.kind=='build')return`<div class="slots">${[...it.word].map((_,j)=>{const i=st.pl.findIndex(x=>x===j);return`<div class="slot" data-drop="${j}" role="button" tabindex="0" aria-label="المكان ${j+1}">${i>=0?tile(it,i):''}</div>`}).join('')}</div>`+pool;
+  if(!it.opts)return'';
+  const tiles=it.opts.map(o=>`<button type="button" class="opt${it.kind=='pic'?' ptile':''}" data-o="${o}" aria-pressed="false" aria-label="${esc(it.fmtName?it.fmtName(o):o)}">${it.kind=='pic'?IC(it.pic[o]):it.fmt?it.fmt(o):show(o)}</button>`).join('');
+  return it.kind=='pad'?`<div class="pad">${tiles}</div>`:`<div class="withsay">${it.kind=='choice'&&!it.fmt?SAY(it.opts.join('، ')):''}<div class="opts">${tiles}</div></div>`}
+function place(i,to){const it=st.item;if(to=='pool'){st.pl[i]=null}else{to=+to;if(it.kind=='build'){const o=st.pl.findIndex(x=>x===to);if(o>=0)st.pl[o]=null}st.pl[i]=to}st.pick=null;$('ctl').innerHTML=controls(it)}
+function next(){const k=skill(),v=S.sc[k.id]||0;if(v>=100)return doneView();const it=st.item=k.gen(lvl(v));st.lock=false;st.sel=null;st.pl=[];st.pick=null;
+  const pre=(k.pre||[]).map(id=>SK.find(x=>x.id==id)).filter(x=>x&&avail(S.grade).includes(x));
+  $('card').innerHTML=`<div class="cardhead"><h2><span class="code">${codeOf(k)}</span>${k.t}</h2><span class="lvl">مستوى ${LV[lvl(v)]}</span></div>
+  <div class="helps"><button type="button" class="help" id="exb"><svg><use href="#bulb"/></svg>تعلّم بمثال</button></div><div id="exw"></div>
+  <form id="f">${it.ins?`<div class="ins">${SAY(it.say||it.ins)}<span>${it.ins}</span></div>`:''}
+  <div class="body" id="qb">${it.v}<div id="ctl" style="display:contents">${controls(it)}</div></div>
+  <div class="send"><button class="btn" id="go">إرسال</button><div class="msg" id="msg" role="status"></div></div></form><div class="fb" id="fb"></div>
+  ${pre.length?`<div class="workit"><h4>تحتاج تدريباً أسهل؟</h4><p>هذه المهارات تساعدك:</p>${pre.map(p=>`<button type="button" data-id="${p.id}"><svg width="28" height="28"><use href="#gem"/></svg>${p.t}</button>`).join('')}</div>`:''}`;
+  $('ans')?.focus({preventScroll:true});dial()}
+function doneView(){$('card').innerHTML=`<div class="done"><svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="var(--sun)"/><path d="M60 26l9 20 22 2-17 15 5 22-19-11-19 11 5-22-17-15 22-2z" fill="#fff"/></svg><h3>أتقنت «${skill().t}»</h3><p>وصلت إلى ${d(100)} نقطة. المهارة المقترحة التالية:</p><button class="btn alt" id="sug">${suggest()?.t||'كل مهارات الصف مُتقنة'}</button> <button class="btn alt" id="again" style="background:var(--mute)">تدرّب مرة أخرى</button></div>`;dial()}
+function suggest(){return avail(S.grade).filter(k=>k.id!=S.cur).sort((a,b)=>(S.sc[a.id]||0)-(S.sc[b.id]||0)).find(k=>(S.sc[k.id]||0)<100)}
+function example(){const w=$('exw');if(w.innerHTML){w.innerHTML='';return}const k=skill(),e=k.gen(lvl(S.sc[k.id]||0));
+  w.innerHTML=`<div class="ex"><h4>تذكّر</h4><p class="rem">${e.rem}</p><h4 style="margin-top:14px">مثال محلول</h4>${e.ins?`<p style="margin:0 0 8px;font-weight:700">${e.ins}</p>`:''}<div class="sol">${e.kind=='sort'?sortBins(e):e.sol()}</div>${e.ex.length?`<ol>${e.ex.map(x=>`<li>${x}</li>`).join('')}</ol>`:''}</div>`}
+function answer(){if(st.lock)return;const it=st.item;let val;
+  if(it.kind=='sort'||it.kind=='build'){const need=it.kind=='sort'?it.items.length:it.word.length;if(st.pl.filter(x=>x!=null).length<need){$('msg').textContent=it.kind=='sort'?'ضع كل البطاقات في الصناديق أولاً.':'ضع حرفاً في كل مربع أولاً.';return}val=[...st.pl]}
+  else if(it.kind=='input'){val=norm($('ans').value);if(val===''||isNaN(val)){$('msg').textContent='اكتب إجابتك بالأرقام.';return}val=+val}
+  else{if(st.sel==null){$('msg').textContent='اختر إجابة أولاً.';return}val=typeof it.ans=='number'?+st.sel:st.sel}
+  $('msg').textContent='';st.lock=true;
+  const ok=it.kind=='build'?[...it.word].every((ch,j)=>it.items[val.findIndex(x=>x===j)]==ch):it.kind=='sort'?it.items.every((x,i)=>val[i]==it.cat(x)):typeof it.ans=='number'?Math.abs(val-it.ans)<1e-9:val==it.ans,v=S.sc[S.cur]||0;st.q++;
+  $('go').disabled=true;if($('ans'))$('ans').disabled=true;document.querySelectorAll('#qb .opt,#qb .lt').forEach(b=>b.disabled=true);
+  if(ok){st.streak++;S.sc[S.cur]=Math.min(100,v+gain(v));$('fb').className='fb ok';$('fb').textContent=pick(['أحسنت!','إجابة صحيحة','ممتاز، استمر','رائع!']);setTimeout(next,1000)}
+  else{st.streak=0;S.sc[S.cur]=Math.max(0,v-loss(v));
+    document.querySelectorAll('#qb .opt').forEach(b=>{if(b.dataset.o==String(it.ans))b.classList.add('right');else if(b.dataset.o==String(val))b.classList.add('wrong')});
+    if(it.kind=='build')document.querySelectorAll('#qb .slot').forEach((sl,j)=>{const i=val.findIndex(x=>x===j);sl.classList.add(it.items[i]==it.word[j]?'ok':'bad')});
+    if(it.kind=='sort')document.querySelectorAll('#qb .bin .lt').forEach(b=>{const i=+b.dataset.t;b.classList.add(it.cat(it.items[i])==val[i]?'ok':'bad')});
+    const fm=x=>it.fmt?it.fmt(x):show(x),mine=it.kind=='build'?`<b style="color:var(--bad)">${[...it.word].map((_,j)=>it.items[val.findIndex(x=>x===j)]).join('')}</b>`:it.kind=='pic'?IC(it.pic[val],60):`<b style="color:var(--bad)">${fm(val)}</b>`,right=it.kind=='build'?`<b style="color:var(--good)">${it.word}</b>`:it.kind=='pic'?IC(it.pic[it.ans],60):`<b style="color:var(--good)">${fm(it.ans)}</b>`;
+    $('fb').className='fb no';$('fb').innerHTML=`<h3>للأسف، إجابتك غير صحيحة</h3>
+    ${it.kind=='sort'?'':`<div class="sec rv">مراجعة</div><div class="cmp"><span>إجابتك:</span>${mine}<span>الإجابة الصحيحة:</span>${right}</div>`}
+    <div class="sec wy">أين الخطأ؟</div><p class="why">${it.why(val)}</p>
+    <div class="sec rm">تذكّر</div><p class="rem">${it.rem}</p>
+    <div class="sec sv">الحل</div><div class="sol">${it.kind=='sort'?sortBins(it):it.sol()}</div>${it.ex.length?`<ol>${it.ex.map(x=>`<li>${x}</li>`).join('')}</ol>`:''}
+    <button class="btn alt" id="got">فهمت</button>${v>S.sc[S.cur]?`<span style="color:var(--mute);margin-inline-start:12px">نقاط الإتقان ⁦−${d(v-S.sc[S.cur])}⁩</span>`:''}`;
+    $('fb').scrollIntoView({behavior:'smooth',block:'start'})}
+  store.set(S);dial();skills()}
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/\+/g,' زائد ').replace(/−/g,' ناقص ').replace(/×/g,' ضرب ').replace(/÷/g,' قسمة ').replace(/=/g,' يساوي '));u.lang='ar-SA';const vs=speechSynthesis.getVoices().filter(x=>x.lang.startsWith('ar'));if(vs[0])u.voice=vs[0];u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
+function fix(){if(S.grade>C().g)S.grade=C().g;if(!avail(S.grade).some(k=>k.id==S.cur))S.cur=avail(S.grade)[0].id}
+function all(){fix();grades();skills();next();store.set(S)}
+
+let drag=null;
+document.addEventListener('pointerdown',e=>{const t=e.target.closest('#qb .lt[data-t]');if(!t||st.lock)return;drag={t,i:+t.dataset.t,x:e.clientX,y:e.clientY,g:null,over:null}});
+document.addEventListener('pointermove',e=>{if(!drag)return;if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;drag.g=drag.t.cloneNode(true);drag.g.classList.add('ghost');document.body.appendChild(drag.g);drag.t.style.opacity='.3'}
+  e.preventDefault();drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';const o=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-drop]');if(o!=drag.over){drag.over?.classList.remove('over');o?.classList.add('over');drag.over=o}},{passive:false});
+const endDrag=e=>{if(!drag)return;const d0=drag;drag=null;if(!d0.g)return;d0.g.remove();d0.t.style.opacity='';d0.over?.classList.remove('over');st.justDragged=Date.now();if(d0.over)place(d0.i,d0.over.dataset.drop)};
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+document.addEventListener('click',e=>{if(Date.now()-(st.justDragged||0)<350)return;const t=e.target.closest('button,[data-drop]');if(!t)return;
+  if(t.dataset.say!=null){speak(t.dataset.say);return}
+  if(t.dataset.g){S.grade=+t.dataset.g;all()}
+  else if(t.dataset.id){S.cur=t.dataset.id;st.streak=0;skills();next();store.set(S);$('card').scrollIntoView({block:'start'})}
+  else if(t.dataset.o!=null){if(st.lock)return;st.sel=t.dataset.o;document.querySelectorAll('#qb .opt').forEach(b=>b.setAttribute('aria-pressed',b==t))}
+  else if(t.dataset.t!=null){if(st.lock)return;const i=+t.dataset.t;if(st.pl[i]!=null)place(i,'pool');else{st.pick=st.pick===i?null:i;$('ctl').innerHTML=controls(st.item)}}
+  else if(t.dataset.drop!=null){if(st.lock||st.pick==null)return;place(st.pick,t.dataset.drop)}
+  else if(t.id=='exb')example();
+  else if(t.id=='got'){next();$('card').scrollIntoView({block:'start'})}
+  else if(t.id=='sug'){const s=suggest();if(s){S.cur=s.id;skills();next()}}
+  else if(t.id=='again'){S.sc[S.cur]=60;store.set(S);skills();next()}});
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset?.drop!=null){e.preventDefault();e.target.click()}});
+document.addEventListener('change',e=>{if(e.target.id=='ctry'){S.country=e.target.value;all()}});
+document.addEventListener('submit',e=>{e.preventDefault();answer()});
+try{speechSynthesis.getVoices()}catch(e){}
+setInterval(dial,30000);
+all();
+}
+</script>
+</body>
+</html>

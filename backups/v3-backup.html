@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مِران للتدريب التكيّفي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, bright but tidy, for children and teachers
+   IDEA a school exercise booklet on squared paper with a mastery gauge clipped to it
+   PICTURE the live question card: instruction, problem with its answer box, and the mastery dial beside it
+   COLOUR booklet blue #1f4fd8, sun yellow #ffc93c accent, coral for mistakes, white paper
+   TYPE Readex Pro display + Tajawal text
+   LAYOUT laptop: skills list | question card | dial; phone: dial bar, card, skills */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1530);--paper:light-dark(#ffffff,#141d40);--ink:light-dark(#14183a,#eef1ff);--mute:light-dark(#5a6080,#a8b0d6);--line:light-dark(#dfe5f7,#28325e);--blue:light-dark(#1f4fd8,#6f95ff);--band:#1f4fd8;--sun:#ffc93c;--hi:light-dark(#fff1c2,#5a4a12);--bad:light-dark(#d9432c,#ff8a73);--good:light-dark(#11865a,#4fd39b);--soft:light-dark(#eef3ff,#1a2450)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 Tajawal,"Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Readex Pro",Tajawal,sans-serif;letter-spacing:-.01em;line-height:1.15}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.top{background:var(--band);color:#fff;padding:14px max(4vw,16px);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{margin:0;font-size:32px}
+.brand span{opacity:.85;font-size:15px}
+.hctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.ctry{display:flex;align-items:center;gap:8px;font-weight:700}
+.ctry select{font:700 16px Tajawal,sans-serif;min-height:44px;border-radius:12px;border:0;padding:6px 12px;background:#fff;color:#14183a}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid rgba(255,255,255,.45);background:transparent;color:#fff;border-radius:99px;padding:8px 16px;min-height:44px;font-weight:700}
+.chip[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#14183a}
+.app{display:grid;grid-template-columns:280px minmax(0,1fr) 250px;gap:20px;padding:20px max(4vw,16px);max-width:1300px;margin:0 auto;align-items:start}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.skills{padding:14px}
+.skills h2{font-size:18px;margin:4px 6px 4px}
+.stage{font-size:13px;color:var(--mute);margin:0 6px 8px}
+.subj{font-size:14px;color:var(--mute);margin:14px 8px 6px;font-weight:700}
+.sk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;width:100%;text-align:start;background:none;border:0;border-radius:10px;padding:9px 8px;min-height:44px}
+.sk:hover{background:var(--soft)}
+.sk[aria-current=true]{background:var(--soft);box-shadow:inset -4px 0 0 var(--blue)}
+.code{font-size:13px;color:var(--mute);font-weight:700;white-space:nowrap}
+.sk b{font-weight:500;font-size:16px}
+.sc{font-size:14px;font-weight:700;color:var(--blue);white-space:nowrap}
+.mini{grid-column:2/4;height:5px;border-radius:5px;background:var(--line);overflow:hidden}
+.mini i{display:block;height:100%;background:var(--blue)}
+.mini i.m{background:var(--good)}
+.card{padding:clamp(18px,3vw,32px);min-height:440px;display:flex;flex-direction:column;background-color:var(--paper);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:28px 28px;background-position:-1px -1px}
+.cardhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.cardhead h2{margin:0;font-size:clamp(22px,2.8vw,30px)}
+.cardhead .code{font-size:15px;margin-inline-end:8px}
+.lvl{background:var(--sun);color:#14183a;border-radius:99px;padding:3px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+.q{background:var(--paper);border-radius:14px;padding:clamp(16px,3vw,28px);margin-top:18px;border:1px solid var(--line)}
+.ins{display:flex;align-items:center;gap:10px;font:600 21px "Readex Pro",sans-serif;margin-bottom:18px}
+.say{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;flex:none}
+.say svg{width:22px;height:22px;fill:var(--blue)}
+.body{display:flex;flex-direction:column;align-items:center;gap:18px}
+.eq{display:flex;align-items:center;gap:.45em;flex-wrap:wrap;justify-content:center;font:600 clamp(28px,4vw,40px)/1.3 "Readex Pro",sans-serif}
+.eq .op{color:var(--mute)}
+.eq .w{font-size:.8em}
+.n{unicode-bidi:isolate;white-space:nowrap}
+.box{font:600 .85em "Readex Pro",sans-serif;width:4.2em;height:1.6em;text-align:center;border:2px solid var(--blue);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 6px}
+.box:disabled{border-color:var(--line)}
+.fill{display:inline-block;min-width:1.6em;padding:0 .25em;border-radius:8px;text-align:center;color:var(--good);background:color-mix(in srgb,var(--good) 14%,transparent)}
+.slot{display:inline-block;width:1.6em;height:1.4em;border:2px dashed var(--mute);border-radius:8px}
+.frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.1}
+.frac bdi:first-child{border-bottom:3px solid currentColor;padding:0 8px}
+.bar{display:flex;width:110px;height:16px;margin-top:8px;border:2px solid var(--blue);border-radius:4px;overflow:hidden}
+.bar i{flex:1;border-inline-start:1px solid var(--blue)}
+.bar i:first-child{border:0}
+.bar i.on{background:color-mix(in srgb,var(--blue) 55%,transparent)}
+.col{display:grid;gap:2px 0;direction:ltr;font:600 clamp(30px,4.4vw,42px)/1.25 "Readex Pro",sans-serif;justify-content:center}
+.col span{text-align:center;width:1.05em}
+.col .cy{font-size:.5em;color:var(--bad);align-self:end}
+.col .ln{grid-column:1/-1;width:auto;height:3px;background:var(--ink);margin:4px 0}
+.col .box{grid-column:2/-1;width:100%;justify-self:stretch;text-align:right}
+.col .rs{color:var(--good)}
+mark{background:var(--hi);color:inherit;border-radius:6px;padding:0 .15em;box-shadow:0 3px 0 var(--sun)}
+.big{font:600 clamp(30px,4vw,42px) "Readex Pro",sans-serif;text-align:center}
+.story{font-size:21px;line-height:1.8;text-align:center;max-width:36em;margin:0}
+.sent{font:500 clamp(24px,3vw,30px)/1.8 "Readex Pro",sans-serif;text-align:center}
+.pics{display:grid;grid-template-columns:repeat(5,44px);gap:8px;padding:12px;border-radius:12px;background:var(--soft)}
+.pics svg{width:44px;height:44px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;width:100%;max-width:560px}
+.opt{background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:12px;min-height:56px;font:700 22px "Readex Pro",sans-serif}
+.opt:hover{border-color:var(--blue)}
+.opt[aria-pressed=true]{border-color:var(--blue);background:var(--soft);box-shadow:inset 0 0 0 2px var(--blue)}
+.opt.right{border-color:var(--good);box-shadow:inset 0 0 0 2px var(--good)}
+.opt.wrong{border-color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
+.send{display:flex;justify-content:center;margin-top:20px}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:12px;padding:12px 30px;min-height:48px;font-weight:700;font-size:18px}
+.btn:hover{filter:brightness(1.1)}
+.btn:disabled{opacity:.4;cursor:default}
+.fb{margin-top:16px;border-radius:14px;padding:16px 18px;display:none}
+.fb.ok{display:block;background:color-mix(in srgb,var(--good) 14%,var(--paper));color:var(--good);font:700 22px "Readex Pro",sans-serif;text-align:center}
+.fb.no{display:block;background:var(--paper);border:2px solid var(--bad)}
+.fb.no h3{color:var(--bad);margin:0 0 12px;font-size:22px}
+.fb h4{margin:18px 0 8px;font-size:18px;color:var(--blue)}
+.cmp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center}
+.cmp span{color:var(--mute);font-size:15px}
+.cmp b{font:600 22px "Readex Pro",sans-serif}
+.sol{display:flex;justify-content:center;padding:12px;background:var(--soft);border-radius:12px;margin-bottom:8px}
+.fb ol{margin:8px 0 16px;padding-inline-start:26px}
+.fb li{margin:4px 0}
+.ea ol{list-style:arabic-indic}
+.done{text-align:center;margin:auto}
+.done h3{font-size:32px;margin:10px 0}
+.side{padding:18px;display:flex;flex-direction:column;gap:14px;position:sticky;top:12px}
+.dial{position:relative;width:180px;height:180px;margin:0 auto}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial .num{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.dial .num b{font:700 54px/1 "Readex Pro",sans-serif}
+.dial .num span{font-size:14px;color:var(--mute)}
+#arc{transition:stroke-dashoffset .5s ease}
+.zone{text-align:center;font-weight:700;font-size:17px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.stats div{background:var(--soft);border-radius:10px;padding:8px 4px}
+.stats b{display:block;font:700 22px "Readex Pro",sans-serif}
+.stats span{font-size:13px;color:var(--mute)}
+.zones{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.zones i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;vertical-align:middle}
+.how{background:var(--soft);padding:clamp(28px,4vw,56px) max(4vw,16px)}
+.how>div{max-width:1300px;margin:0 auto}
+.how h2{font-size:clamp(26px,3vw,36px);margin:0 0 18px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.steps article{background:var(--paper);border-radius:14px;padding:18px;border:1px solid var(--line)}
+.steps h3{margin:0 0 6px;font-size:19px;color:var(--blue)}
+.steps p{margin:0;font-size:16px}
+.note{font-size:13px;color:var(--mute);margin:14px 0 0}
+@media(max-width:980px){.app{grid-template-columns:minmax(0,1fr)}.side{order:-1;position:sticky;top:0;z-index:2;flex-direction:row;align-items:center;flex-wrap:wrap;padding:10px 14px}.dial{width:84px;height:84px;margin:0}.dial .num b{font-size:26px}.dial .num span,.zones{display:none}.zone{text-align:start}.stats{flex:1;min-width:220px}.skills{order:2}}
+@media(max-width:600px){.pics{grid-template-columns:repeat(5,36px)}.pics svg{width:36px;height:36px}.ins{font-size:19px}}
+@media(prefers-reduced-motion:reduce){#arc{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="apple" viewBox="0 0 40 40"><path d="M20 12c-6-4-15-1-15 9 0 9 6 16 10 16 2 0 3-1 5-1s3 1 5 1c4 0 10-7 10-16 0-10-9-13-15-9z" fill="#e8553e"/><path d="M12 17c-2 3-2 7 0 10" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".6"/><path d="M20 12c0-4 1-6 3-8" stroke="#6b3e1f" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M22 8c3-3 8-3 10-1-3 3-7 3-10 1z" fill="#3aa364"/></symbol></svg>
+<header class="top">
+  <div class="brand"><h1>مِران</h1><span>تدريب يتكيّف مع مستوى كل طالب</span></div>
+  <div class="hctl"><label class="ctry"><span>الدولة</span><select id="ctry"></select></label><nav class="chips" id="grades" aria-label="الصف الدراسي"></nav></div>
+</header>
+
+<main class="app">
+  <aside class="panel skills" id="skills" aria-label="المهارات"></aside>
+  <section class="panel card" id="card" aria-live="polite"></section>
+  <aside class="panel side">
+    <div class="dial">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="12"/><circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="var(--blue)" stroke-width="12" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+      <div class="num"><b id="score">٠</b><span>نقاط الإتقان</span></div>
+    </div>
+    <div class="zone" id="zone"></div>
+    <div class="stats">
+      <div><b id="stQ">٠</b><span>سؤال</span></div>
+      <div><b id="stS">٠</b><span>متتالية</span></div>
+      <div><b id="stT">٠</b><span>دقيقة</span></div>
+    </div>
+    <div class="zones" id="zones"></div>
+  </aside>
+</main>
+
+<section class="how">
+  <div>
+    <h2>كيف يمشي البرنامج على مستوى الطالب</h2>
+    <div class="steps">
+      <article><h3>يبدأ سهلاً</h3><p>أول الأسئلة من المستوى الأسهل، وكل إجابة صحيحة ترفع نقاط الإتقان بسرعة لتشجيع الطالب.</p></article>
+      <article><h3>يصعب مع التقدّم</h3><p>كلما ارتفعت النقاط تصبح الأسئلة أصعب، وتقلّ النقاط المكتسبة من كل إجابة، فالإتقان يحتاج ثباتاً لا حظاً.</p></article>
+      <article><h3>يعلّم من الخطأ</h3><p>عند الخطأ تنخفض النقاط ويظهر الحل كاملاً مع الشرح خطوة بخطوة، ثم يكمل الطالب بسؤال جديد.</p></article>
+      <article><h3>منهج كل دولة</h3><p>تختار الدولة فتتغير الصفوف واتجاه كتابة المعادلات والأرقام والعملة والأسماء. الكويت خمسة صفوف ابتدائية بالدينار والفلس.</p></article>
+      <article><h3>منطقة التحدّي</h3><p>من ٩٠ إلى ١٠٠ أسئلة صعبة، والخطأ فيها مكلف. الوصول إلى ١٠٠ يعني إتقاناً حقيقياً للمهارة.</p></article>
+    </div>
+    <p class="note">النقاط الظاهرة عند أول فتح تقدّم تجريبي للعرض، وتوزيع المهارات على الصفوف تقريبي حتى تتم مطابقته مع كتب وزارة كل دولة. يُحفظ تقدّمك الحقيقي في هذا المتصفح.</p>
+  </div>
+</section>
+
+<script>
+{
+const AR='٠١٢٣٤٥٦٧٨٩';
+const CT={
+KW:{n:'الكويت',g:5,st:'المرحلة الابتدائية في الكويت خمسة صفوف',c:'د.ك',big:'دينار',sm:'فلس',k:1000,m:['فهد','عبدالله'],f:['نورة','دانة']},
+SA:{n:'السعودية',g:6,c:'ر.س',big:'ريال',sm:'هللة',k:100,m:['سعد','تركي'],f:['ريم','لمى']},
+AE:{n:'الإمارات',g:6,c:'د.إ',big:'درهم',sm:'فلس',k:100,m:['حمدان','راشد'],f:['ميثاء','شمّة']},
+QA:{n:'قطر',g:6,c:'ر.ق',big:'ريال',sm:'درهم',k:100,m:['جاسم','حمد'],f:['العنود','مريم']},
+BH:{n:'البحرين',g:6,c:'د.ب',big:'دينار',sm:'فلس',k:1000,m:['عيسى','خليفة'],f:['فاطمة','شيخة']},
+OM:{n:'عُمان',g:6,c:'ر.ع',big:'ريال',sm:'بيسة',k:1000,m:['سالم','خالد'],f:['ريّا','أمل']},
+IQ:{n:'العراق',g:6,c:'د.ع',m:['علي','حيدر'],f:['زينب','نور']},
+JO:{n:'الأردن',g:6,c:'د.أ',big:'دينار',sm:'قرش',k:100,m:['يزن','زيد'],f:['جود','رهف']},
+EG:{n:'مصر',g:6,c:'ج.م',big:'جنيه',sm:'قرش',k:100,m:['عمر','محمد'],f:['سلمى','ملك']},
+MA:{n:'المغرب',g:6,w:1,c:'د.م',big:'درهم',sm:'سنتيم',k:100,m:['يوسف','إدريس'],f:['هبة','سلمى']},
+DZ:{n:'الجزائر',g:6,w:1,c:'د.ج',big:'دينار',sm:'سنتيم',k:100,m:['أمين','رياض'],f:['ياسمين','ليلى']},
+TN:{n:'تونس',g:6,w:1,c:'د.ت',big:'دينار',sm:'مليم',k:1000,m:['أيمن','سامي'],f:['إيناس','مريم']}};
+const store={get(){try{return JSON.parse(localStorage.getItem('miran')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('miran',JSON.stringify(v))}catch(e){}}};
+const saved=window.claude?.hot?.data?.sc?window.claude.hot.data:store.get();
+const S=saved||{country:'KW',grade:3,cur:'add',sc:{add:72,sub:45,mul:100,place:88,money:34,wtype:93,opp:30}};
+S.country=CT[S.country]?S.country:'KW';
+window.claude?.hot?.snapshot?.(()=>S);
+const C=()=>CT[S.country];
+
+/* digits and direction: Arabic-Indic digits and right-to-left equations, Western digits and left-to-right in the Maghreb */
+const d=n=>C().w?String(n):String(n).replace(/\d/g,c=>AR[c]).replace('.','٫');
+const MD=()=>C().w?'ltr':'rtl';
+const norm=s=>s.replace(/[٠-٩]/g,c=>AR.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٫,]/g,'.').replace(/\s/g,'');
+const r=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+const who=()=>{const fm=Math.random()<.5,c=C();return{n:pick(fm?c.f:c.m),x:(m,f)=>fm?f:m}};
+const LV=['سهل','متوسط','صعب'];
+const BOX='<input id="ans" class="box" inputmode="decimal" autocomplete="off" aria-label="الإجابة">';
+
+/* building blocks of a question */
+const F=(a,b,bar)=>`<span class="frac"><bdi>${d(a)}</bdi><bdi>${d(b)}</bdi>${bar?`<span class="bar">${Array.from({length:b},(_,i)=>`<i class="${i<a?'on':''}"></i>`).join('')}</span>`:''}</span>`;
+const tok=x=>x==='B'?BOX:x==='S'?'<span class="slot"></span>':typeof x=='number'?`<bdi class="n">${d(x)}</bdi>`:x.f?F(...x.f):x.fill!=null?`<span class="fill"><bdi>${typeof x.fill=='number'?d(x.fill):x.fill}</bdi></span>`:x.w?`<span class="w">${x.w}</span>`:`<span class="op">${x}</span>`;
+const eqd=(dir,...t)=>`<div class="eq" dir="${dir}">${t.map(tok).join('')}</div>`;
+const eq=(...t)=>eqd(MD(),...t);
+function col(a,b,op,res){const A=String(a),Bs=String(b),R=res==null?'':String(res),W=Math.max(A.length,Bs.length,R.length)+(op=='+'&&res==null?1:0);
+  const row=(s,first)=>`<span>${first}</span>`+Array(W-s.length).fill('<span></span>').join('')+[...s].map(x=>`<span>${d(x)}</span>`).join('');
+  let cy='';if(res!=null&&op=='+'){const ra=[...A].reverse(),rb=[...Bs].reverse(),cs=Array(W).fill('');let c=0;for(let i=0;i<W-1;i++){const s=(+ra[i]||0)+(+rb[i]||0)+c;c=s>9?1:0;if(c)cs[W-2-i]=d(1)}cy='<span></span>'+cs.map(x=>`<span class="cy">${x}</span>`).join('')}
+  return`<div class="col" style="grid-template-columns:repeat(${W+1},1.1em)">${cy}${row(A,'')}${row(Bs,op)}<span class="ln"></span>${res==null?'<span></span>'+BOX:row(R,'').replace(/<span>(?=[^<])/g,'<span class="rs">')}</div>`}
+
+const WT=[[[['ذهب','فعل'],['الولد','اسم'],['إلى','حرف'],['المدرسة','اسم']],[['يقرأ','فعل'],['أحمد','اسم'],['في','حرف'],['الكتاب','اسم']],[['شربت','فعل'],['سارة','اسم'],['الحليب','اسم']]],
+[[['سافر','فعل'],['أبي','اسم'],['إلى','حرف'],['مكّة','اسم']],[['هل','حرف'],['رأيت','فعل'],['القمر','اسم']],[['يلعب','فعل'],['الأطفال','اسم'],['على','حرف'],['الشاطئ','اسم']]],
+[[['لن','حرف'],['يتأخّر','فعل'],['المجتهد','اسم'],['عن','حرف'],['درسه','اسم']],[['تطير','فعل'],['العصافير','اسم'],['فوق','اسم'],['الأشجار','اسم']],[['اجتهدوا','فعل'],['ثمّ','حرف'],['انطلقوا','فعل']]]];
+const WX={اسم:'الاسم يدل على إنسان أو حيوان أو شيء أو مكان أو زمان، ويقبل «ال» أو التنوين',فعل:'الفعل يدل على حدث مرتبط بزمن: ماضٍ أو مضارع أو أمر',حرف:'الحرف لا يظهر معناه إلا مع غيره من الكلمات'};
+const PL=[[['ولد','أولاد'],['قلم','أقلام'],['باب','أبواب'],['بيت','بيوت']],[['كتاب','كتب'],['مدينة','مدن'],['نجم','نجوم'],['معلّم','معلّمون']],[['مسجد','مساجد'],['شجرة','أشجار'],['طالبة','طالبات'],['صديق','أصدقاء']]];
+const SQ={ش:[['الشمس','الطائر','النهر','الدرس'],['السمك','الزهرة','الصبر','الليل'],['الذهب','الثوب','الضوء','الظلّ']],ق:[['القمر','الباب','الكتاب','الولد'],['الجمل','الفيل','الحديقة','العين'],['الهواء','الخبز','الغيم','الماء']]};
+const OP=[[['كبير','صغير'],['طويل','قصير'],['حار','بارد'],['فوق','تحت']],[['سريع','بطيء'],['قويّ','ضعيف'],['نظيف','متّسخ'],['قريب','بعيد']],[['كريم','بخيل'],['شجاع','جبان'],['صادق','كاذب'],['أمانة','خيانة']]];
+const GEN=[['معلّم','معلّمة'],['طالب','طالبة'],['كبير','كبيرة'],['صديق','صديقة'],['ملك','ملكة'],['بطل','بطلة'],['أخ','أخت'],['أحمر','حمراء'],['عطشان','عطشى'],['أكبر','كبرى']];
+const choose=(ins,v,right,wrong,ex)=>({ins,v,opts:shuf([right,...shuf(wrong.filter(x=>x!=right)).slice(0,3)]),ans:right,ex});
+
+/* every generator returns: ins (instruction), v (problem html), ans, ex (steps), sol (worked answer html) */
+const SK=[
+{id:'count',s:'رياضيات',g:[1],t:'العدّ حتى ٢٠',gen(l){const n=[r(1,5),r(6,10),r(11,20)][l];return{ins:'كم تفاحة في الصورة؟',v:`<div class="pics" aria-label="تفاحات">${'<svg><use href="#apple"/></svg>'.repeat(n)}</div>`+eqd('rtl',{w:'عدد التفاحات'},'=','B'),ans:n,ex:['نعدّ التفاحات صفاً صفاً، في كل صف خمس',`${d(Math.floor(n/5))} صفوف كاملة = ${d(Math.floor(n/5)*5)}، ونضيف ${d(n%5)}`],sol:eqd('rtl',{w:'عدد التفاحات'},'=',{fill:n})}}},
+{id:'add',s:'رياضيات',g:[1,2,3],t:'جمع الأعداد',gen(l){const [a,b]=[[r(1,9),r(1,9)],[r(15,68),r(15,29)],[r(120,899),r(120,899)]][l],s=a+b;return l==0?{ins:'اجمع.',v:eq(a,'+',b,'=','B'),ans:s,ex:[`نبدأ من ${d(a)} ونعدّ إلى الأمام ${d(b)}`],sol:eq(a,'+',b,'=',{fill:s})}:{ins:'اجمع.',v:col(a,b,'+'),ans:s,ex:['نجمع منزلة الآحاد أولاً، ثم العشرات، ثم المئات','إذا زاد مجموع منزلة على ٩ نكتب الآحاد ونحمل ١ إلى المنزلة التالية (الرقم الأحمر)',`الناتج ${d(s)}`],sol:col(a,b,'+',s)}}},
+{id:'sub',s:'رياضيات',g:[1,2,3],t:'طرح الأعداد',gen(l){let [a,b]=[[r(5,18),r(1,9)],[r(31,99),r(12,29)],[r(300,999),r(101,299)]][l];if(b>a)[a,b]=[b,a];return l==0?{ins:'اطرح.',v:eq(a,'−',b,'=','B'),ans:a-b,ex:[`نبدأ من ${d(a)} ونعدّ إلى الخلف ${d(b)}`],sol:eq(a,'−',b,'=',{fill:a-b})}:{ins:'اطرح.',v:col(a,b,'−'),ans:a-b,ex:['نطرح منزلة الآحاد أولاً'+((a%10)<(b%10)?`، ولأن ${d(a%10)} أصغر من ${d(b%10)} نستلف عشرة من منزلة العشرات`:''),'نكمل بقية المنازل بالترتيب',`للتحقق: ${d(a-b)} + ${d(b)} = ${d(a)}`],sol:col(a,b,'−',a-b)}}},
+{id:'mul',s:'رياضيات',g:[2,3,4,5],t:'الضرب',gen(l){const a=[r(2,5),r(2,10),r(12,49)][l],b=[r(1,5),r(2,10),r(2,9)][l];return l<2?{ins:'اضرب.',v:eq(a,'×',b,'=','B'),ans:a*b,ex:[`${d(a)} × ${d(b)} يعني جمع ${d(a)} عدد ${d(b)} من المرات`,`${Array(b).fill(d(a)).join(' + ')} = ${d(a*b)}`],sol:eq(a,'×',b,'=',{fill:a*b})}:{ins:'اضرب.',v:col(a,b,'×'),ans:a*b,ex:[`نفكّك ${d(a)} إلى ${d(a-a%10)} و ${d(a%10)}`,`${d(a%10)} × ${d(b)} = ${d((a%10)*b)}، و ${d(a-a%10)} × ${d(b)} = ${d((a-a%10)*b)}`,`نجمع الناتجين: ${d(a*b)}`],sol:col(a,b,'×',a*b)}}},
+{id:'div',s:'رياضيات',g:[3,4,5,6],t:'القسمة',gen(l){const b=[r(2,5),r(2,9),r(3,9)][l],q=[r(1,5),r(2,10),r(11,30)][l];return{ins:'اقسم.',v:eq(b*q,'÷',b,'=','B'),ans:q,ex:[`نسأل: أي عدد نضربه في ${d(b)} فيعطي ${d(b*q)}؟`,`${d(b)} × ${d(q)} = ${d(b*q)}`],sol:eq(b*q,'÷',b,'=',{fill:q})}}},
+{id:'place',s:'رياضيات',g:[2,3,4,5],t:'القيمة المنزلية',gen(l){let n;do{n=[r(11,99),r(111,999),r(1111,9999)][l]}while(String(n).includes('0'));const s=String(n),j=r(0,s.length-1),i=s.length-1-j,dg=+s[j],v=dg*10**i,nm=['الآحاد','العشرات','المئات','الألوف'];const num=`<bdi class="n">${[...s].map((x,k)=>k==j?`<mark>${d(x)}</mark>`:d(x)).join('')}</bdi>`;return{ins:'ما قيمة الرقم المظلّل؟',v:`<div class="big">${num}</div>`,opts:shuf([v,...shuf([dg,dg*10,dg*100,dg*1000].filter(x=>x!=v)).slice(0,3)]).map(d),ans:d(v),ex:[`الرقم ${d(dg)} في منزلة ${nm[i]}`,`قيمته = ${d(dg)} × ${d(10**i)} = ${d(v)}`]}}},
+{id:'frac',s:'رياضيات',g:[3,4,5,6],t:'مقارنة الكسور',gen(l){let a,b,c,e;if(l==0){b=e=r(3,8);a=r(1,b-1);c=r(1,b-1)}else if(l==1){a=c=r(1,3);b=r(a+1,8);e=r(a+1,8)}else{b=r(2,9);e=r(2,9);a=r(1,b-1);c=r(1,e-1)}const x=a*e,y=c*b,ans=x>y?'>':x<y?'<':'=';return{ins:'اختر الإشارة التي تجعل العبارة صحيحة.',v:eq({f:[a,b,l<2]},'S',{f:[c,e,l<2]}),opts:['>','<','='],odir:MD(),ans,ex:l==0?['المقامان متساويان، فالكسر الأكبر هو صاحب البسط الأكبر','لاحظ الأجزاء الملوّنة في الشريطين']:l==1?['البسطان متساويان، فالكسر الأكبر هو صاحب المقام الأصغر لأن أجزاءه أكبر']:[`نضرب تبادلياً: ${d(a)} × ${d(e)} = ${d(x)}، و ${d(c)} × ${d(b)} = ${d(y)}`,`نقارن ${d(x)} مع ${d(y)}`],sol:eq({f:[a,b]},{fill:ans},{f:[c,e]})}}},
+{id:'word',s:'رياضيات',g:[2,3,4,5,6],t:'مسائل من الحياة',gen(l){const p=who(),c=C().c;let q,a,ex,e;if(l==0){const x=r(3,15),y=r(2,9);a=x+y;q=`مع ${p.n} ${d(x)} ${c}، و${p.x('أعطاه','أعطتها')} الوالد ${d(y)} ${c}. كم أصبح ${p.x('معه','معها')}؟`;ex=['كلمة «أعطى» تعني زيادة، إذن نجمع'];e=[x,'+',y]}else if(l==1){const x=r(20,90),y=r(5,x-3);a=x-y;q=`مع ${p.n} ${d(x)} ${c}، ${p.x('اشترى','اشترت')} كتاباً بـ ${d(y)} ${c}. كم بقي ${p.x('معه','معها')}؟`;ex=['الشراء ينقص المبلغ، إذن نطرح'];e=[x,'−',y]}else{const k=r(3,9),u=r(2,12);a=k*u;q=`${p.x('اشترى','اشترت')} ${p.n} ${d(k)} دفاتر، ثمن الدفتر الواحد ${d(u)} ${c}. كم ${p.x('دفع','دفعت')}؟`;ex=['السعر نفسه يتكرّر بعدد الدفاتر، إذن نضرب'];e=[k,'×',u]}return{ins:'حُلّ المسألة.',v:`<p class="story">${q}</p>`+eqd('rtl','B',{w:c}),ans:a,ex,sol:eq(...e,'=',{fill:a})}}},
+{id:'money',s:'رياضيات',g:[3,4,5],need:1,t:'العملة وأجزاؤها',gen(l){const c=C();let v,a,ex,sl;if(l==0){const x=r(1,9);a=x*c.k;v=[x,{w:c.big},'=','B',{w:c.sm}];sl=[x,{w:c.big},'=',{fill:a},{w:c.sm}];ex=[`الـ${c.big} الواحد = ${d(c.k)} ${c.sm}`,`${d(x)} × ${d(c.k)} = ${d(a)}`]}else if(l==1){const x=r(1,9),y=c.k==1000?r(1,19)*50:r(1,19)*5;a=x*c.k+y;v=[x,{w:c.big},'+',y,{w:c.sm},'=','B',{w:c.sm}];sl=[x,{w:c.big},'+',y,{w:c.sm},'=',{fill:a},{w:c.sm}];ex=[`نحوّل ${d(x)} ${c.big} إلى ${d(x*c.k)} ${c.sm}`,`ثم نضيف ${d(y)}، فالناتج ${d(a)}`]}else{const x=r(2,9)*c.k+(c.k==1000?r(1,9)*100:r(1,9)*10);a=x/c.k;v=[x,{w:c.sm},'=','B',{w:c.big}];sl=[x,{w:c.sm},'=',{fill:a},{w:c.big}];ex=[`نقسم على ${d(c.k)} لأن الـ${c.big} = ${d(c.k)} ${c.sm}`,`${d(x)} ÷ ${d(c.k)} = ${d(a)}`]}return{ins:'أكمل.',v:eqd('rtl',...v),ans:a,ex,sol:eqd('rtl',...sl)}}},
+{id:'dec',s:'رياضيات',g:[4,5,6],t:'الكسور العشرية',gen(l){let x,y,a,op='+';if(l==0){x=r(1,8);y=r(1,9-x);a=(x+y)/10;x/=10;y/=10}else if(l==1){x=r(11,99);y=r(11,99);a=(x+y)/10;x/=10;y/=10}else{x=r(300,999);y=r(101,x-50);a=(x-y)/100;x/=100;y/=100;op='−'}a=+a.toFixed(2);return{ins:op=='+'?'اجمع.':'اطرح.',v:eq(x,op,y,'=','B'),ans:a,ex:['نكتب العددين بحيث تكون الفاصلتان تحت بعضهما','نحسب كما نحسب الأعداد الكاملة، ثم نضع الفاصلة في مكانها'],sol:eq(x,op,y,'=',{fill:a})}}},
+{id:'wtype',s:'لغة عربية',g:[1,2,3,4],t:'الاسم والفعل والحرف',gen(l){const sn=pick(WT[l]),i=r(0,sn.length-1),[w,k]=sn[i];return{ins:'ما نوع الكلمة المظلّلة؟',v:`<p class="sent">${sn.map((x,j)=>j==i?`<mark>${x[0]}</mark>`:x[0]).join(' ')}.</p>`,opts:['اسم','فعل','حرف'],ans:k,ex:[WX[k],`إذن «${w}» ${k}`]}}},
+{id:'gender',s:'لغة عربية',g:[1,2,3],t:'المذكّر والمؤنّث',gen(l){const [m,f]=pick(GEN.slice(l*3,l*3+4));return choose('ما مؤنّث الكلمة؟',`<div class="big">${m}</div>`,f,GEN.map(x=>x[1]),[l<2?'نؤنّث غالباً بإضافة تاء مربوطة في آخر الكلمة':'بعض الكلمات لها مؤنّث بصيغة مختلفة، مثل أحمر وحمراء',`مؤنّث «${m}» هو «${f}»`])}},
+{id:'plural',s:'لغة عربية',g:[2,3,4,5],t:'المفرد والجمع',gen(l){const [s,p]=pick(PL[l]);return choose('اختر جمع الكلمة.',`<div class="big">${s}</div>`,p,PL.flat().map(x=>x[1]),[`جمع «${s}» هو «${p}»`,`جرّب في جملة: هذا ${s}، وهذه ${p}`])}},
+{id:'lam',s:'لغة عربية',g:[1,2],t:'اللام الشمسية والقمرية',gen(l){const k=pick(['ش','ق']),w=pick(SQ[k][l]);return{ins:'هل اللام في الكلمة شمسية أم قمرية؟',v:`<div class="big"><mark>${w.slice(0,2)}</mark>${w.slice(2)}</div>`,opts:['شمسية','قمرية'],ans:k=='ش'?'شمسية':'قمرية',ex:[k=='ش'?'اللام الشمسية تُكتب ولا تُنطق، ويُشدَّد الحرف الذي بعدها':'اللام القمرية تُكتب وتُنطق ساكنة',`نقول: ${w}`]}}},
+{id:'opp',s:'لغة عربية',g:[1,2,3,4,5,6],t:'الأضداد',gen(l){const [a,b]=pick(OP[l]);return choose('ما ضدّ الكلمة؟',`<div class="big">${a}</div>`,b,OP.flat().map(x=>x[1]),['الضدّ هو الكلمة ذات المعنى المعاكس',`ضدّ «${a}» هو «${b}»`])}}
+];
+
+let st={q:0,streak:0,t0:Date.now(),item:null,lock:false,sel:null};
+const $=id=>document.getElementById(id);
+const ORD=['الأول','الثاني','الثالث','الرابع','الخامس','السادس'];
+const lvl=s=>s<40?0:s<80?1:2;
+const gain=s=>s<40?10:s<70?7:s<90?4:2;
+const loss=s=>s<40?4:s<70?6:s<90?8:10;
+const zone=s=>s>=100?'أتقنت المهارة':s>=90?'منطقة التحدّي':s>=70?'كفاءة جيدة':'تعلّم وبناء الأساس';
+const avail=g=>SK.filter(k=>k.g.includes(g)&&(!k.need||C().k));
+const skill=()=>SK.find(k=>k.id==S.cur);
+const codeOf=k=>{const ks=avail(S.grade).filter(x=>x.s==k.s);return`${k.s=='رياضيات'?'ر':'ع'}.${d(ks.indexOf(k)+1)}`};
+const show=v=>typeof v=='number'?d(v):v;
+const ICON='<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" style="color:var(--blue)"/></svg>';
+
+function grades(){const c=C();$('ctry').innerHTML=Object.entries(CT).map(([k,v])=>`<option value="${k}"${k==S.country?' selected':''}>${v.n}</option>`).join('');$('grades').innerHTML=Array.from({length:c.g},(_,i)=>`<button class="chip" data-g="${i+1}" aria-pressed="${S.grade==i+1}">${ORD[i]}</button>`).join('');$('zones').innerHTML=[['#9fb3ee',`من ${d(0)} إلى ${d(69)}: تعلّم وبناء الأساس`],['var(--blue)',`من ${d(70)} إلى ${d(89)}: كفاءة جيدة`],['var(--sun)',`من ${d(90)} إلى ${d(99)}: منطقة التحدّي`],['var(--good)',`${d(100)}: إتقان كامل`]].map(([c,t])=>`<div><i style="background:${c}"></i>${t}</div>`).join('');document.body.classList.toggle('ea',!c.w)}
+function skills(){const list=avail(S.grade);$('skills').innerHTML=`<h2>مهارات الصف ${ORD[S.grade-1]}</h2>${C().st?`<p class="stage">${C().st}</p>`:''}`+['رياضيات','لغة عربية'].map(sub=>{const ks=list.filter(k=>k.s==sub);if(!ks.length)return'';return`<div class="subj">${sub}</div>`+ks.map(k=>{const v=S.sc[k.id]||0;return`<button class="sk" data-id="${k.id}" aria-current="${k.id==S.cur}"><span class="code">${codeOf(k)}</span><b>${k.t}</b><span class="sc">${v?d(v):'—'}</span><span class="mini"><i class="${v>=100?'m':''}" style="width:${v}%"></i></span></button>`}).join('')}).join('')}
+function dial(){const v=S.sc[S.cur]||0;$('score').textContent=d(v);$('arc').style.strokeDashoffset=326.7*(1-v/100);$('arc').style.stroke=v>=100?'var(--good)':v>=90?'var(--sun)':'var(--blue)';$('zone').textContent=zone(v);$('stQ').textContent=d(st.q);$('stS').textContent=d(st.streak);$('stT').textContent=d(Math.floor((Date.now()-st.t0)/60000))}
+function next(){const k=skill(),v=S.sc[k.id]||0;if(v>=100)return doneView();const it=st.item=k.gen(lvl(v));st.lock=false;st.sel=null;
+  $('card').innerHTML=`<div class="cardhead"><h2><span class="code">${codeOf(k)}</span>${k.t}</h2><span class="lvl">مستوى ${LV[lvl(v)]}</span></div>
+  <form class="q" id="f"><div class="ins">${'speechSynthesis' in window?`<button type="button" class="say" id="say" aria-label="استمع إلى السؤال">${ICON}</button>`:''}<span>${it.ins}</span></div>
+  <div class="body" id="qb">${it.v}${it.opts?`<div class="opts" dir="${it.odir||'rtl'}">${it.opts.map(o=>`<button type="button" class="opt" data-o="${o}" aria-pressed="false">${o}</button>`).join('')}</div>`:''}</div>
+  <div class="send"><button class="btn" id="go">إرسال</button></div></form><div class="fb" id="fb"></div>`;
+  $('ans')?.focus();dial()}
+function doneView(){$('card').innerHTML=`<div class="done"><svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="var(--sun)"/><path d="M60 26l9 20 22 2-17 15 5 22-19-11-19 11 5-22-17-15 22-2z" fill="#fff"/></svg><h3>أتقنت «${skill().t}»</h3><p>وصلت إلى ${d(100)} نقطة. المهارة المقترحة التالية:</p><button class="btn" id="sug">${suggest()?.t||'كل مهارات الصف مُتقنة'}</button> <button class="btn" id="again" style="background:var(--mute)">تدرّب مرة أخرى</button></div>`;dial()}
+function suggest(){return avail(S.grade).filter(k=>k.id!=S.cur).sort((a,b)=>(S.sc[a.id]||0)-(S.sc[b.id]||0)).find(k=>(S.sc[k.id]||0)<100)}
+function answer(val){if(st.lock)return;const it=st.item,num=typeof it.ans=='number';if(num&&(val===''||isNaN(val)))return;st.lock=true;
+  const ok=num?Math.abs(+val-it.ans)<1e-9:val==it.ans,v=S.sc[S.cur]||0;st.q++;
+  $('go').disabled=true;if($('ans'))$('ans').disabled=true;
+  if(ok){st.streak++;S.sc[S.cur]=Math.min(100,v+gain(v));$('fb').className='fb ok';$('fb').textContent=pick(['أحسنت!','إجابة صحيحة','ممتاز، استمر'])+' ⁦+'+d(S.sc[S.cur]-v)+'⁩';setTimeout(next,1000)}
+  else{st.streak=0;S.sc[S.cur]=Math.max(0,v-loss(v));
+    document.querySelectorAll('.opt').forEach(b=>{b.disabled=true;if(b.dataset.o==it.ans)b.classList.add('right');else if(b.dataset.o==val)b.classList.add('wrong')});
+    const sd=it.odir?` dir="${it.odir}"`:'';
+    $('fb').className='fb no';$('fb').innerHTML=`<h3>للأسف، إجابتك غير صحيحة</h3><div class="cmp"><span>إجابتك</span><b${sd}>${show(num?+val:val)}</b><span>الإجابة الصحيحة</span><b style="color:var(--good)"${sd}>${show(it.ans)}</b></div><h4>الشرح</h4>${it.sol?`<div class="sol">${it.sol}</div>`:''}<ol>${it.ex.map(x=>`<li>${x}</li>`).join('')}</ol><button class="btn" id="got">فهمت</button>${v>S.sc[S.cur]?`<span style="color:var(--mute);margin-inline-start:12px">نقاط الإتقان ⁦−${d(v-S.sc[S.cur])}⁩</span>`:''}`;$('got').focus()}
+  store.set(S);dial();skills()}
+function speak(){try{speechSynthesis.cancel();const t=(st.item.ins+'. '+$('qb').innerText).replace(/\+/g,' زائد ').replace(/−/g,' ناقص ').replace(/×/g,' ضرب ').replace(/÷/g,' قسمة ').replace(/=/g,' يساوي ');const u=new SpeechSynthesisUtterance(t);u.lang='ar';u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
+function fix(){if(S.grade>C().g)S.grade=C().g;if(!avail(S.grade).some(k=>k.id==S.cur))S.cur=avail(S.grade)[0].id}
+function all(){fix();grades();skills();next();store.set(S)}
+
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.g){S.grade=+t.dataset.g;all()}
+  else if(t.dataset.id){S.cur=t.dataset.id;st.streak=0;skills();next();store.set(S)}
+  else if(t.dataset.o){if(st.lock)return;st.sel=t.dataset.o;document.querySelectorAll('.opt').forEach(b=>b.setAttribute('aria-pressed',b==t))}
+  else if(t.id=='say')speak();
+  else if(t.id=='got')next();
+  else if(t.id=='sug'){const s=suggest();if(s){S.cur=s.id;skills();next()}}
+  else if(t.id=='again'){S.sc[S.cur]=60;store.set(S);skills();next()}});
+document.addEventListener('change',e=>{if(e.target.id=='ctry'){S.country=e.target.value;all()}});
+document.addEventListener('submit',e=>{e.preventDefault();if(st.item.opts){if(st.sel!=null)answer(st.sel)}else answer(norm($('ans').value))});
+setInterval(dial,30000);
+all();
+}
+</script>
+</body>
+</html>
