@@ -2,10 +2,17 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3b6fe0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مِران">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
 <title>مِران للتدريب التكيّفي</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="fonts/fonts.css" rel="stylesheet">
 <style>
 /* VOICE everyday learning for young children: bright, friendly, calm working parts
    IDEA a picture exercise booklet: every question is a small illustrated page with a voice
@@ -16,6 +23,11 @@
 :root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light;--bg:#fff7ea;--paper:#ffffff;--ink:#2b2d42;--mute:#6b6f88;--line:#f1e4cc;--blue:#3b6fe0;--band:#3b6fe0;--sun:#ffc93c;--hi:#fff1c2;--bad:#e5533d;--good:#1f9d66;--soft:#fff1da}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,.top,.chip,.stg,.sk,.opt{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.top{padding-top:max(14px,env(safe-area-inset-top))!important}
+body{padding-bottom:env(safe-area-inset-bottom)}
+.native #repprint{display:none}
 body{background:var(--bg);color:var(--ink);font:17px/1.6 Tajawal,"Segoe UI",Tahoma,sans-serif;overflow-x:clip}
 h1,h2,h3,h4,h5{font-family:"Readex Pro",Tajawal,sans-serif;letter-spacing:-.01em;line-height:1.15}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -550,6 +562,10 @@ try{speechSynthesis.getVoices()}catch(e){}
 setInterval(dial,30000);
 all();
 }
+</script>
+<script>
+if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())document.documentElement.classList.add('native');
+else if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>

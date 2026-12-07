@@ -1,0 +1,15 @@
+{
+  "appId": "com.miran.kids",
+  "appName": "مِران",
+  "webDir": "www",
+  "backgroundColor": "#fff7ea",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": true,
+    "limitsNavigationsToAppBoundDomains": true
+  },
+  "plugins": {
+    "SplashScreen": {"launchShowDuration": 800, "backgroundColor": "#fff7ea", "showSpinner": false},
+    "StatusBar": {"style": "LIGHT", "overlaysWebView": true}
+  }
+}
