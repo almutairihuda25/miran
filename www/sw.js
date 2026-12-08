@@ -1,5 +1,5 @@
 // Offline support for the web version. The iOS app bundles its files and does not use this.
-const V='miran-v1';
+const V='najma-v1';
 const FILES=['./','index.html','manifest.webmanifest','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','privacy.html','img/art.js','fonts/fonts.css',
  ...['readex-pro','tajawal'].flatMap(f=>(f=='tajawal'?[400,500,700]:[400,600,700]).flatMap(w=>['arabic','latin'].map(s=>`fonts/${f}-${s}-${w}-normal.woff2`)))];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));

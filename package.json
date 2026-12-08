@@ -2,7 +2,7 @@
   "name": "miran",
   "version": "1.0.0",
   "private": true,
-  "description": "مِران: تدريب تكيّفي عربي للأطفال",
+  "description": "نجمة: تعلّم تكيّفي عربي للأطفال",
   "scripts": {
     "fonts": "node scripts/fonts.js",
     "sync": "npx cap sync ios",
