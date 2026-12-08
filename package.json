@@ -13,14 +13,14 @@
     "security": "node scripts/security-check.js"
   },
   "dependencies": {
-    "@capacitor/core": "^7.6.11",
-    "@capacitor/ios": "^7.6.11",
-    "@capacitor/splash-screen": "^7.0.5",
-    "@capacitor/status-bar": "^7.0.6"
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/ios": "^9.1.0",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^7.6.11",
+    "@capacitor/cli": "^9.1.0",
     "@fontsource/readex-pro": "^5.3.1",
     "@fontsource/tajawal": "^5.3.1",
     "playwright": "1.63.0"
