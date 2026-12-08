@@ -6,7 +6,7 @@
 
 > **Scope of this document.** It states what the application *needs*, where each image appears, and the technical constraints the code imposes. It makes **no** artistic decisions: style, palette, line work, character design and mood are the Art Director's to decide.
 >
-> **Superseded notes:** `docs/ART-BRIEF.md` and `docs/VIDEO-BRIEF.md` were written earlier by Claude. They contain artistic suggestions: a colour palette, a "star mascot" and prompt wording. Those suggestions are **not requirements**. Where they differ from the Art Director's decisions, the Art Director's decisions win. This document replaces them as the technical specification.
+> **Retired briefs:** the earlier `docs/ART-BRIEF.md` and `docs/VIDEO-BRIEF.md` (written by Claude, with artistic suggestions such as a palette and a mascot) were removed in December 2026. They are not requirements. This document is the only technical specification; all artistic decisions belong to the Art Director.
 
 ---
 
@@ -286,7 +286,7 @@ People appear only as **text**:
 
 **Total characters required by the existing app: 0.**
 
-A mascot was suggested in the earlier `docs/ART-BRIEF.md`. That was a proposal, not a requirement, and no screen is built for it. Adding one is a product decision for the owner (see §11). If approved, Claude will add the screens or slots for it, and this document will be updated with the exact poses the code needs.
+A mascot was suggested in an earlier, now retired brief. That was a proposal, not a requirement, and no screen is built for it. Adding one is a product decision for the owner (see §11). If approved, Claude will add the screens or slots for it, and this document will be updated with the exact poses the code needs.
 
 ---
 
@@ -509,4 +509,3 @@ Delivering art changes no question logic, scoring, levels, speech or layout. Ima
 | 6 | **Animated celebrations.** The app shows static rewards. Animated rewards (Lottie, video, GIF) need code support and a size budget. | Product owner | Optional |
 | 7 | **Moon and tree depiction.** The code word is «قمر» (moon) and «شجرة» (tree); the current icons show a crescent and a leafy tree. Any recognisable moon or tree is valid. | Art Director | none |
 | 8 | **Dark-mode splash.** The app has no dark theme; iPad shows `splash-dark` only when the device is in dark mode. | Art Director | 1 optional file |
-| 9 | **Superseded briefs.** `docs/ART-BRIEF.md` and `docs/VIDEO-BRIEF.md` contain Claude's earlier artistic suggestions (palette, star mascot). | Product owner | Recommend updating or retiring them so they do not conflict with the Art Director |

@@ -12,7 +12,7 @@
 - `ios/`: مشروع تطبيق الآيباد (Capacitor)
 - `assets/`: مصدر الأيقونة وشاشة البداية
 - `docs/IOS-RELEASE.md`: **خطوات النشر على App Store**
-- `docs/ART-BRIEF.md`: **دليل الرسومات (التصميم بـ ChatGPT)**
+- `docs/ASSET-REQUIREMENTS.md`: **مواصفات الرسومات المطلوبة (للمدير الفني ChatGPT)**
 - `www/img/`: الرسومات المصمَّمة (تحل محل الأيقونات المدمجة)
 - `backups/`: نسخ سابقة
 
