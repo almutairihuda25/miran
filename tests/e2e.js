@@ -121,6 +121,38 @@ async function main() {
   const q = await p.$eval('.ins span', e => e.textContent);
   check(/^أين (ال|الشكل ال).+ (ال).+؟$/.test(q), 'question names a shape and a colour: ' + q);
 
+  console.log('Long vowels (madd)');
+  const heard = () => p.$$eval('#qb [data-say]', x => x.map(e => e.dataset.say).find(t => !/[ :،]/.test(t)));
+  const MARK = /.[\u064B-\u0652]*/g, MADD = [['ا', '\u064E'], ['و', '\u064F'], ['ي', '\u0650']];
+  const maddAt = w => { const g = w.match(MARK); return g.map((y, i) => i > 0 && MADD.some(m => y == m[0] && g[i - 1].endsWith(m[1])) ? i : -1).filter(i => i >= 0); };
+  await level('kg', 'k2'); await openSkill('madd'); await shot(await p.$('#card'), 'madd');
+  for (let i = 0; i < 3; i++) {
+    const syl = await heard();
+    check(/^.[\u064E\u064F\u0650][اوي]$/.test(syl), 'the heard syllable is a letter, a vowel and its long letter: ' + syl);
+    await p.click(`#qb .opt[data-o="${syl}"]`); await p.click('#go'); await p.waitForTimeout(150);
+    check((await fbClass()).includes('ok'), 'choosing the heard syllable is correct');
+    await p.waitForFunction(() => !document.getElementById('fb').className.includes('ok'), null, {timeout: 5000});
+  }
+  await openSkill('mfind'); await shot(await p.$('#card'), 'mfind');
+  const fw = await heard(), fa = maddAt(fw);
+  await p.click(`#qb .opt[data-o="${fa[0]}"]`); await p.click('#go'); await p.waitForTimeout(150);
+  check((await fbClass()).includes('ok'), 'tapping the long-vowel letter in ' + fw + ' is correct');
+  await p.waitForTimeout(1500);
+  const MFW = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8').match(/const MFW=(\[.*?\]);/)[1].replace(/'/g, '"'));
+  const bad = MFW.filter(w => maddAt(w).length != 1);
+  check(bad.length === 0, `each of the ${MFW.length} words has exactly one long-vowel letter ` + bad.join(' '));
+  await level('pri', 1); await openSkill('msyl');
+  for (let k = 0; k < 2; k++) {
+    const w = await heard(), labels = await p.$$eval('[data-drop="pool"] .lt', x => x.map(e => e.getAttribute('aria-label')));
+    const order = (rest, used) => { if (!rest) return []; for (let i = 0; i < labels.length; i++) if (!used.includes(i) && rest.startsWith(labels[i])) { const o = order(rest.slice(labels[i].length), [...used, i]); if (o) return [i, ...o]; } return null; };
+    const o = order(w, []);
+    for (let j = 0; j < o.length; j++) { await p.click(`[data-drop="pool"] .lt[data-t="${o[j]}"]`); await p.click(`#qb .slot[data-drop="${j}"]`); }
+    await shot(await p.$('#card'), 'msyl');
+    await p.click('#go'); await p.waitForTimeout(150);
+    check((await fbClass()).includes('ok'), 'syllables in order build the word ' + o.map(i => labels[i]).join('|'));
+    await p.waitForFunction(() => !document.getElementById('fb').className.includes('ok'), null, {timeout: 5000});
+  }
+
   console.log('Times tables');
   await level('pri', 3); await openSkill('mflu');
   for (let i = 0; i < 6; i++) {
