@@ -23,7 +23,7 @@
     "@capacitor/cli": "^7.6.11",
     "@fontsource/readex-pro": "^5.3.1",
     "@fontsource/tajawal": "^5.3.1",
-    "playwright": "1.63.0"
+    "playwright": "1.65.2"
   },
   "overrides": {
     "tar": "^8.1.5"
