@@ -165,7 +165,9 @@ async function main() {
   const mf = await p.evaluate(() => JSON.parse(localStorage.getItem('miran6')).mf || {});
   check(Object.keys(mf).length >= 3, 'practised facts are remembered for spaced review');
   await shot(await p.$('#card'), 'mflu');
-  await openSkill('mtab'); await p.fill('#ans', '1'); await p.click('#go'); await p.waitForTimeout(150);
+  await openSkill('mtab');
+  const tn = (await p.$$eval('#qb .eq bdi.n', x => x.map(e => +e.textContent.replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c))))).filter(x => !isNaN(x));
+  await p.fill('#ans', String((tn[0] || 1) * (tn[1] || 1) + 1)); await p.click('#go'); await p.waitForTimeout(150);
   check((await p.$eval('#fb', e => e.innerText)).includes('تذكّر'), 'a wrong times-table answer explains the strategy');
   await shot(await p.$('#card'), 'mtab-feedback');
   await p.click('#got');
