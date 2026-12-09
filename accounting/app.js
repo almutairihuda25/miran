@@ -84,12 +84,50 @@ function defaults() {
     v: 1,
     settings: { country: 'KW', name: '', cr: '', vat: '', address: '', phone: '', startDate: new Date().getFullYear() + '-01-01', vatOn: false, vatRate: 5, inclusive: true, footer: 'شكراً لتسوقكم معنا', lowStock: 3 },
     accounts: ACCOUNTS.map(([code, name, type, grp]) => ({ code, name, type, grp })),
-    products: [], parties: [], docs: [], seq: {}
+    products: [], parties: [], docs: [], seq: {}, audit: []
   };
 }
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return migrate(s); } catch (e) { /* بيانات تالفة */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return migrate(s); if (s && s.enc) return null; } catch (e) { /* بيانات تالفة */ }
   return defaults();
+}
+
+/* ---------- الحماية: تشفير AES-256-GCM بمفتاح مشتق من كلمة المرور (PBKDF2) ----------
+   البيانات تُشفَّر بمفتاح عشوائي واحد، وهذا المفتاح محفوظ مشفّراً بكلمة مرور كل مستخدم
+   وبمفتاح الاسترداد. بدون كلمة مرور صحيحة لا يمكن قراءة البيانات حتى لو نُسخ الجهاز. */
+const VAULT_KEY = 'jarda-vault-v1', ITER = 250000;
+const te = new TextEncoder(), td = new TextDecoder();
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rand = n => crypto.getRandomValues(new Uint8Array(n));
+async function kek(pass, salt, iter = ITER) {
+  const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function aesEnc(key, bytes) { const iv = rand(12); return { iv: b64(iv), ct: b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes))) }; }
+async function aesDec(key, o) { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, key, unb64(o.ct))); }
+async function wrapFor(pass, raw) { const salt = rand(16); return { salt: b64(salt), iter: ITER, ...(await aesEnc(await kek(pass, salt), raw)) }; }
+async function unwrapWith(pass, w) { return aesDec(await kek(pass, unb64(w.salt), w.iter || ITER), w); }
+const importDek = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+function recoveryCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; rand(20).forEach((b, i) => { s += A[b % 32]; if (i % 5 === 4 && i < 19) s += '-'; }); return s; }
+const normCode = c => String(c).toUpperCase().replace(/[^A-Z0-9]/g, '');
+function readVault() { try { const v = JSON.parse(localStorage.getItem(VAULT_KEY)); return v && v.v === 1 ? v : null; } catch (e) { return null; } }
+function saveVault() { if (vault) localStorage.setItem(VAULT_KEY, JSON.stringify(vault)); else localStorage.removeItem(VAULT_KEY); }
+let vault = readVault(), DEK = null, DEKraw = null, user = null, writeQ = Promise.resolve();
+const ROLES = { owner: 'المالك', accountant: 'محاسب', cashier: 'كاشير' };
+const PERMS = { accountant: ['sell', 'return', 'void', 'buy', 'expense', 'stock', 'cost', 'reports', 'cash', 'journal', 'audit', 'backup', 'parties', 'suppliers'], cashier: ['sell', 'parties'] };
+const can = perm => !vault || !user || user.role === 'owner' || (PERMS[user.role] || []).includes(perm);
+const userErr = m => Object.assign(new Error(m), { user: true });
+function audit(action, detail = '') {
+  if (!S) return;
+  (S.audit || (S.audit = [])).push({ ts: new Date().toISOString(), user: user ? user.name : '', action, detail: String(detail).slice(0, 300) });
+}
+async function openData(raw) {
+  DEKraw = raw; DEK = await importDek(raw);
+  const o = JSON.parse(localStorage.getItem(KEY) || 'null');
+  S = migrate(o && o.enc ? JSON.parse(td.decode(await aesDec(DEK, o))) : (o && o.v === 1 ? o : defaults()));
+  M = null;
+  if (!o || !o.enc) save();
 }
 /* ترقية بيانات محفوظة من نسخة سابقة: إضافة الحسابات الجديدة وإعدادات الكويت دون المساس بالعمليات */
 function migrate(s) {
@@ -98,17 +136,20 @@ function migrate(s) {
   s.accounts.forEach(a => { const r = renamed[a.code]; if (r && a.name === r[0]) a.name = r[1]; });
   s.accounts.sort((a, b) => a.code.localeCompare(b.code));
   if (s.settings.country !== 'KW') Object.assign(s.settings, { country: 'KW', vatOn: false, vatRate: 5 });
+  if (!Array.isArray(s.audit)) s.audit = [];
   return s;
 }
-let S = load();
+let S = vault ? null : load();
 const vatOn = () => !!S.settings.vatOn;
 const curRate = () => vatOn() ? num(S.settings.vatRate) : 0;
 let M = null;
 let saveWarned = false;
 function save() {
-  M = null;
-  try { localStorage.setItem(KEY, JSON.stringify(S)); }
-  catch (e) { if (!saveWarned) { saveWarned = true; toast('تعذّر الحفظ على هذا الجهاز. نزّل نسخة احتياطية من الإعدادات', 1); } }
+  M = null; if (!S) return;
+  const json = JSON.stringify(S), warn = () => { if (!saveWarned) { saveWarned = true; toast('تعذّر الحفظ على هذا الجهاز. نزّل نسخة احتياطية من الإعدادات', 1); } };
+  if (!vault) { try { localStorage.setItem(KEY, json); } catch (e) { warn(); } return; }
+  const key = DEK;
+  writeQ = writeQ.then(async () => { const o = await aesEnc(key, te.encode(json)); localStorage.setItem(KEY, JSON.stringify({ enc: 1, ...o })); }).catch(warn);
 }
 /* نافذة تأكيد داخل الصفحة (بديل confirm) */
 let askYes = null;
@@ -124,6 +165,16 @@ const accName = code => acc(code)?.name || code;
 const prod = id => S.products.find(p => p.id === id);
 const party = id => S.parties.find(p => p.id === id);
 const pname = p => p ? p.name + ([p.size, p.color].filter(Boolean).length ? ' (' + [p.size, p.color].filter(Boolean).join(' / ') + ')' : '') : '—';
+const live = () => S.docs.filter(d => !d.void);
+function addDoc(d) {
+  const L = S.settings.lockDate;
+  if (L && d.date <= L) throw userErr(`الفترة حتى ${L} مقفلة، لا يمكن تسجيل عملية بتاريخ ${d.date}`);
+  d.id = d.id || uid(); d.ts = d.ts || Date.now(); if (!d.no) d.no = nextNo(d.kind); if (user) d.by = user.name;
+  S.docs.push(d);
+  const pt = party(d.partyId);
+  audit('إنشاء ' + KIND[d.kind][0], [d.no, d.date, pt && pt.name, d.pay && PAY[d.pay], d.amount && fmt(d.amount) + ' ' + CUR, d.reason, d.note].filter(Boolean).join(' · '));
+  return d;
+}
 function nextNo(kind) { S.seq[kind] = (S.seq[kind] || 0) + 1; return KIND[kind][1] + '-' + String(S.seq[kind]).padStart(5, '0'); }
 
 /* ---------- المحرك المحاسبي ---------- */
@@ -166,7 +217,7 @@ function build() {
       post(null, S.settings.startDate, 'مخزون افتتاحي: ' + pname(p), [{ acc: '1301', dr: v }, { acc: '3901', cr: v }]);
     }
   });
-  for (const d of [...S.docs].sort(docOrder)) {
+  for (const d of live().sort(docOrder)) {
     const rate = num(d.rate) / 100;
     const title = KIND[d.kind][0] + ' ' + d.no;
     if (d.kind === 'sale') {
@@ -242,6 +293,16 @@ function build() {
       info[d.id] = { total: rd(d.lines.reduce((s, l) => s + num(l.dr), 0)) };
     }
   }
+  S.docs.filter(d => d.void).forEach(d => {
+    const rate = num(d.rate) / 100;
+    if (d.kind === 'sale' || d.kind === 'return') { const c = calcLines(d.lines, d.inclusive, rate); c.lines.forEach(l => l.cost = 0); info[d.id] = { ...c, cost: 0 }; }
+    else if (d.kind === 'purchase') { const lines = d.lines.map(l => ({ ...l, base: rd(num(l.qty) * num(l.cost)) })), base = rd(lines.reduce((a, l) => a + l.base, 0)), vat = d.vatable ? rd(base * rate) : 0; info[d.id] = { lines, base, vat, total: rd(base + vat) }; }
+    else if (d.kind === 'expense') { const total = rd(num(d.amount)), vat = d.hasVat ? rd(total * rate / (1 + rate)) : 0; info[d.id] = { base: rd(total - vat), vat, total }; }
+    else if (d.kind === 'journal') info[d.id] = { total: rd(d.lines.reduce((a, l) => a + num(l.dr), 0)) };
+    else if (d.kind === 'adjust') info[d.id] = { lines: d.lines.map(l => ({ ...l, amt: 0 })), total: 0 };
+    else info[d.id] = { total: rd(num(d.amount)) };
+    info[d.id].voided = true;
+  });
   Object.values(st).forEach(s => { s.qty = Math.round(s.qty * 1000) / 1000; s.value = rd(Math.max(s.qty, 0) * s.avg); });
   return { entries, info, st, partyBal };
 }
@@ -288,11 +349,19 @@ function balanceSheet(asOf) {
 
 /* ---------- واجهة: أدوات عامة ---------- */
 let route = 'home', tab = {}, cart = null, draft = null, modalSave = null;
+/* الصلاحية المطلوبة لكل شاشة. owner = المالك فقط */
+const VIEW_PERM = { home: 'reports', daily: 'reports', pos: 'sell', sales: 'sell', purchases: 'buy', expenses: 'expense', products: 'stock', parties: 'parties', cash: 'cash', reports: 'reports', vat: 'reports', xbrl: 'reports', journal: 'journal', audit: 'audit', security: 'owner', settings: 'owner' };
+const canView = r => VIEW_PERM[r] === 'owner' ? (!vault || !user || user.role === 'owner') : can(VIEW_PERM[r]);
+const ACT_PERM = { 'new-purchase': 'buy', 'view-purchase': 'buy', 'new-expense': 'expense', 'edit-product': 'stock', 'copy-product': 'stock', 'del-product': 'stock', adjust: 'stock', ret: 'return', del: 'void',
+  'pay-party': 'cash', stmt: 'cash', capital: 'cash', transfer: 'cash', vatpay: 'cash', 'new-journal': 'journal', 'new-account': 'journal', 'save-settings': 'owner', backup: 'backup', wipe: 'owner', demo: 'owner',
+  'xbrl-dl': 'reports', 'xbrl-csv': 'reports', 'rep-csv': 'reports', 'daily-csv': 'reports', 'export-products': 'stock', 'quick-product': 'stock', 'quick-party': 'buy', nologo: 'owner',
+  'sec-enable': 'owner', 'sec-adduser': 'owner', 'sec-reset': 'owner', 'sec-deluser': 'owner', 'sec-recovery': 'owner', 'sec-disable': 'owner', 'sec-save': 'owner', 'audit-csv': 'audit' };
+const allowed = perm => perm === 'owner' ? (!vault || !user || user.role === 'owner') : can(perm);
 const VIEWS = [
   ['home', 'الرئيسية', '🏠'], ['daily', 'ملخص المبيعات والأرباح', '📈'], ['pos', 'بيع جديد', '🛍️'], ['sales', 'الفواتير والمرتجعات', '🧾'], ['purchases', 'المشتريات', '📦'],
   ['expenses', 'المصروفات', '💸'], ['products', 'الأصناف والمخزون', '👗'], ['parties', 'العملاء والموردون', '👥'], ['cash', 'الصندوق والبنك', '🏦'],
   '-', ['reports', 'التقارير المالية', '📊'], ['vat', 'ضريبة القيمة المضافة', '🧮'], ['xbrl', 'تصدير XBRL', '🏛️'],
-  '-', ['journal', 'القيود ودليل الحسابات', '📒'], ['settings', 'الإعدادات والنسخ الاحتياطي', '⚙️']
+  '-', ['journal', 'القيود ودليل الحسابات', '📒'], ['audit', 'سجل العمليات', '🕓'], ['security', 'الأمان والمستخدمين', '🔐'], ['settings', 'الإعدادات والنسخ الاحتياطي', '⚙️']
 ];
 function toast(msg, bad) {
   $$('.toast').forEach(x => x.remove());
@@ -344,12 +413,12 @@ const V = {};
 
 V.home = () => {
   const m = model(), t = today(), ms = monthStart(t);
-  const sumSales = (from, to) => S.docs.filter(d => (d.kind === 'sale' || d.kind === 'return') && d.date >= from && d.date <= to)
+  const sumSales = (from, to) => live().filter(d => (d.kind === 'sale' || d.kind === 'return') && d.date >= from && d.date <= to)
     .reduce((s, d) => s + (d.kind === 'sale' ? 1 : -1) * (m.info[d.id]?.total || 0), 0);
   const isM = incomeStatement(ms, t), bs = balanceSheet(t);
-  const cnt = S.docs.filter(d => d.kind === 'sale' && d.date === t).length;
+  const cnt = live().filter(d => d.kind === 'sale' && d.date === t).length;
   const low = S.products.filter(p => (m.st[p.id]?.qty ?? 0) <= num(S.settings.lowStock)).slice(0, 8);
-  const recent = [...S.docs].sort(docOrder).reverse().slice(0, 8);
+  const recent = live().sort(docOrder).reverse().slice(0, 8);
   const top = S.products.map(p => ({ p, s: m.st[p.id] })).filter(x => x.s.sold > 0).sort((a, b) => b.s.soldValue - a.s.soldValue).slice(0, 5);
   const setup = !S.settings.name || !S.products.length;
   return `<h1>${esc(S.settings.name || 'أهلاً بك')} 👋</h1><p class="sub">ملخص أعمالك اليوم ${dd(t)}</p>
@@ -357,10 +426,10 @@ V.home = () => {
     <li>${S.settings.name ? '✅' : '⬜'} أدخل <a href="#settings">بيانات الشركة ورقم السجل التجاري</a></li>
     <li>${S.docs.some(d => d.kind === 'capital') ? '✅' : '⬜'} سجّل <a href="#cash">رأس المال أو الرصيد النقدي الحالي</a></li>
     <li>${S.products.length ? '✅' : '⬜'} أضف <a href="#products">أصنافك</a> أو سجّل <a href="#purchases">فاتورة شراء</a> للبضاعة</li></ol>
-    <div class="row"><span class="muted">تريد التجربة أولاً؟</span><button class="btn" data-act="demo">تحميل بيانات تجريبية</button></div></div>` : ''}
+    <div class="row"><span class="muted">تريد التجربة أولاً؟</span>${allowed('owner') ? '<button class="btn" data-act="demo">تحميل بيانات تجريبية</button>' : ''}</div></div>` : ''}
   <div class="quick">
     <button class="btn p" data-act="go" data-r="pos"><b>🛍️ بيع جديد</b><span>نقداً، كي نت، تحويل أو آجل</span></button>
-    <button class="btn" data-act="new-purchase"><b>📦 شراء بضاعة</b><span>من مورد، يُضاف للمخزون</span></button>
+    <button class="btn" data-act="new-purchase" ${can('buy') ? '' : 'hidden'}><b>📦 شراء بضاعة</b><span>من مورد، يُضاف للمخزون</span></button>
     <button class="btn" data-act="new-expense"><b>💸 تسجيل مصروف</b><span>إيجار، رواتب، كهرباء...</span></button>
     <button class="btn" data-act="go" data-r="daily"><b>📈 المبيعات والأرباح</b><span>يومي، أسبوعي، شهري مع رسم بياني</span></button>
   </div>
@@ -396,7 +465,7 @@ function salesStats(from, to) {
     }
   }
   const pay = {}, cat = {}, item = {};
-  S.docs.filter(d => (d.kind === 'sale' || d.kind === 'return') && d.date >= from && d.date <= to).forEach(d => {
+  live().filter(d => (d.kind === 'sale' || d.kind === 'return') && d.date >= from && d.date <= to).forEach(d => {
     const sg = d.kind === 'sale' ? 1 : -1, c = m.info[d.id];
     if (d.kind === 'sale') day(d.date).n++;
     pay[d.pay] = (pay[d.pay] || 0) + sg * c.total;
@@ -546,9 +615,9 @@ function checkout() {
   if (!cart.lines.length) return toast('السلة فارغة', 1);
   if (cart.lines.some(l => num(l.qty) <= 0)) return toast('الكمية يجب أن تكون أكبر من صفر', 1);
   if (cart.pay === 'credit' && !cart.partyId) return toast('اختر العميل للبيع الآجل', 1);
-  const d = { id: uid(), ts: Date.now(), kind: 'sale', no: nextNo('sale'), date: cart.date || today(), pay: cart.pay, partyId: cart.partyId || null,
+  const d = { kind: 'sale', date: cart.date || today(), pay: cart.pay, partyId: cart.partyId || null,
     rate: curRate(), inclusive: !!S.settings.inclusive, lines: cart.lines.map(l => ({ pid: l.pid, qty: num(l.qty), price: num(l.price), disc: num(l.disc) })) };
-  S.docs.push(d); save(); cart = newCart(); render();
+  addDoc(d); save(); cart = newCart(); render();
   toast('تم حفظ الفاتورة ' + d.no);
   showInvoice(d.id);
 }
@@ -561,7 +630,8 @@ function invoiceHtml(d) {
     <div class="c">${s.cr ? 'سجل تجاري: ' + esc(s.cr) : ''}${tx && s.vat ? ' · الرقم الضريبي: ' + esc(s.vat) : ''}</div>
     <h3 class="c">${isRet ? 'إشعار مرتجع' : tx ? 'فاتورة ضريبية مبسطة' : 'فاتورة بيع'}</h3>
     <div>رقم: <b>${esc(d.no)}</b> · التاريخ: ${dd(d.date)}${isRet ? ' · عن فاتورة ' + esc(S.docs.find(x => x.id === d.refId)?.no || '') : ''}</div>
-    <div>الدفع: ${esc(PAY[d.pay])}${p ? ' · العميل: ' + esc(p.name) : ''}</div>
+    <div>الدفع: ${esc(PAY[d.pay])}${p ? ' · العميل: ' + esc(p.name) : ''}${d.by ? ' · البائع: ' + esc(d.by) : ''}</div>
+    ${d.void ? `<div class="c" style="color:#b3261e;font-weight:700;border:2px solid #b3261e;border-radius:8px;padding:4px;margin:6px 0">ملغاة: ${esc(d.void.reason)}</div>` : ''}
     <table style="margin-top:8px"><tr><th>الصنف</th><th>كمية</th><th class="num">سعر</th><th class="num">المبلغ</th></tr>
     ${c.lines.map(l => `<tr><td>${esc(pname(prod(l.pid)))}${num(l.disc) ? ' <small>(خصم ' + num(l.disc) + '%)</small>' : ''}</td><td>${qfmt(l.qty)}</td><td class="num">${fmt(l.price)}</td><td class="num">${fmt(l.amt)}</td></tr>`).join('')}
     ${tx ? `<tr class="tt"><td colspan="3">الإجمالي غير شامل الضريبة</td><td class="num">${fmt(c.base)}</td></tr>
@@ -581,15 +651,15 @@ V.sales = () => {
   return `<h1>الفواتير والمرتجعات</h1><p class="sub">لعمل مرتجع: اختر الفاتورة ثم اضغط «مرتجع»</p>
   <div class="row" style="margin-bottom:12px"><div class="tabs" style="margin:0"><a class="${t === 'sale' ? 'on' : ''}" data-act="tab" data-t="sales" data-v="sale">فواتير المبيعات</a><a class="${t === 'return' ? 'on' : ''}" data-act="tab" data-t="sales" data-v="return">المرتجعات</a></div>
   <span class="sp"></span><input placeholder="🔎 رقم الفاتورة أو العميل" value="${esc(tab.salesq || '')}" data-in="salesq" style="max-width:260px"></div>
-  <div class="tbl"><table><tr><th>الرقم</th><th>التاريخ</th><th>العميل</th><th>الدفع</th>${vatOn() ? '<th class="num">قبل الضريبة</th><th class="num">الضريبة</th>' : ''}<th class="num">الإجمالي</th><th class="num">الربح</th><th></th></tr>
-  ${docs.map(d => { const c = m.info[d.id]; return `<tr><td>${esc(d.no)}</td><td>${dd(d.date)}</td><td>${esc(party(d.partyId)?.name || 'نقدي')}</td><td>${esc(PAY[d.pay])}</td>
-    ${vatOn() ? `<td class="num">${fmt(c.base)}</td><td class="num">${fmt(c.vat)}</td>` : ''}<td class="num"><b>${fmt(c.total)}</b></td><td class="num">${fmt((t === 'sale' ? 1 : -1) * (c.base - c.cost))}</td>
-    <td class="row" style="flex-wrap:nowrap"><button class="btn s" data-act="inv" data-id="${d.id}">عرض</button>${t === 'sale' ? `<button class="btn s" data-act="ret" data-id="${d.id}">مرتجع</button>` : ''}<button class="btn s d" data-act="del" data-id="${d.id}">حذف</button></td></tr>`; }).join('') || '<tr><td colspan="9" class="empty">لا يوجد</td></tr>'}
+  <div class="tbl"><table><tr><th>الرقم</th><th>التاريخ</th><th>العميل</th><th>الدفع</th>${vatOn() ? '<th class="num">قبل الضريبة</th><th class="num">الضريبة</th>' : ''}<th class="num">الإجمالي</th>${can('cost') ? '<th class="num">الربح</th>' : ''}<th></th></tr>
+  ${docs.map(d => { const c = m.info[d.id]; return `<tr${vcls(d)}><td>${esc(d.no)}${vtag(d)}</td><td>${dd(d.date)}</td><td>${esc(party(d.partyId)?.name || 'نقدي')}</td><td>${esc(PAY[d.pay])}</td>
+    ${vatOn() ? `<td class="num">${fmt(c.base)}</td><td class="num">${fmt(c.vat)}</td>` : ''}<td class="num"><b>${fmt(c.total)}</b></td>${can('cost') ? `<td class="num">${d.void ? '—' : fmt((t === 'sale' ? 1 : -1) * (c.base - c.cost))}</td>` : ''}
+    <td class="row" style="flex-wrap:nowrap"><button class="btn s" data-act="inv" data-id="${d.id}">عرض</button>${t === 'sale' && !d.void && can('return') ? `<button class="btn s" data-act="ret" data-id="${d.id}">مرتجع</button>` : ''}${voidBtn(d.id)}</td></tr>`; }).join('') || '<tr><td colspan="9" class="empty">لا يوجد</td></tr>'}
   </table></div>`;
 };
 function returnDialog(saleId) {
   const sale = S.docs.find(d => d.id === saleId), c = model().info[saleId];
-  const done = {}; S.docs.filter(d => d.kind === 'return' && d.refId === saleId).forEach(r => r.lines.forEach(l => done[l.idx] = (done[l.idx] || 0) + num(l.qty)));
+  const done = {}; live().filter(d => d.kind === 'return' && d.refId === saleId).forEach(r => r.lines.forEach(l => done[l.idx] = (done[l.idx] || 0) + num(l.qty)));
   modal('مرتجع من الفاتورة ' + sale.no, `<p class="muted">حدد الكميات المرتجعة. سيُعاد المبلغ بنفس طريقة الدفع أو حسب اختيارك، وتعود القطع للمخزون.</p>
   <div class="tbl"><table><tr><th>الصنف</th><th>المباع</th><th>سبق إرجاعه</th><th>الكمية المرتجعة</th></tr>
   ${c.lines.map((l, i) => `<tr><td>${esc(pname(prod(l.pid)))}</td><td>${qfmt(l.qty)}</td><td>${qfmt(done[i] || 0)}</td><td><input type="number" min="0" max="${num(l.qty) - (done[i] || 0)}" value="0" id="rq-${i}" style="width:80px"></td></tr>`).join('')}</table></div>
@@ -600,15 +670,28 @@ function returnDialog(saleId) {
       if (lines.some(l => l.qty > l.max + 1e-9)) return toast('الكمية المرتجعة أكبر من المتاح', 1);
       const date = val('r-date'); if (date < sale.date) return toast('تاريخ المرتجع قبل تاريخ الفاتورة', 1);
       const pay = val('r-pay');
-      const d = { id: uid(), ts: Date.now(), kind: 'return', no: nextNo('return'), refId: saleId, date, pay, partyId: sale.partyId, rate: sale.rate, inclusive: sale.inclusive, lines: lines.map(({ max, ...l }) => l) };
-      S.docs.push(d); save(); closeModal(); render(); toast('تم حفظ المرتجع ' + d.no); showInvoice(d.id);
+      const d = { kind: 'return', refId: saleId, date, pay, partyId: sale.partyId, rate: sale.rate, inclusive: sale.inclusive, lines: lines.map(({ max, ...l }) => l) };
+      addDoc(d); save(); closeModal(); render(); toast('تم حفظ المرتجع ' + d.no); showInvoice(d.id);
     }
   });
 }
-function deleteDoc(id) {
-  const d = S.docs.find(x => x.id === id); if (!d) return;
-  if (d.kind === 'sale' && S.docs.some(x => x.kind === 'return' && x.refId === id)) return toast('لا يمكن حذف فاتورة لها مرتجعات. احذف المرتجعات أولاً', 1);
-  ask(`حذف ${KIND[d.kind][0]} ${d.no}؟ سيُعاد احتساب المخزون والأرصدة تلقائياً.`, () => { S.docs = S.docs.filter(x => x.id !== id); save(); render(); toast('تم الحذف'); }, 'حذف');
+const vcls = d => d.void ? ' class="void"' : '';
+const vtag = d => d.void ? ` <span class="pill bad" title="${esc((d.void.by ? d.void.by + ' · ' : '') + d.void.reason)}">ملغاة</span>` : '';
+const voidBtn = id => { const d = S.docs.find(x => x.id === id); return !d || d.void || !can('void') ? '' : `<button class="btn s d" data-act="del" data-id="${id}">إلغاء</button>`; };
+/* لا حذف في النظام: العملية الخاطئة تُلغى مع ذكر السبب، وتبقى ظاهرة برقمها في السجل */
+function voidDoc(id) {
+  const d = S.docs.find(x => x.id === id); if (!d || d.void) return;
+  const L = S.settings.lockDate;
+  if (L && d.date <= L) return toast(`لا يمكن إلغاء عملية في فترة مقفلة (حتى ${L})`, 1);
+  if (d.kind === 'sale' && live().some(x => x.kind === 'return' && x.refId === id)) return toast('لهذه الفاتورة مرتجعات قائمة. ألغِ المرتجعات أولاً', 1);
+  modal(`إلغاء ${KIND[d.kind][0]} ${d.no}`, `<p>ستبقى العملية ظاهرة برقمها وعليها علامة «ملغاة»، ويُعاد احتساب المخزون والأرصدة دونها. يُسجَّل الإلغاء في سجل العمليات باسمك.</p>
+    <div class="f"><label for="v-reason">سبب الإلغاء (مطلوب)</label><input id="v-reason" placeholder="مثال: خطأ في الكمية، أُعيد إدخالها بفاتورة جديدة"></div>`, {
+    saveLabel: 'تأكيد الإلغاء', onSave: () => {
+      const reason = val('v-reason'); if (reason.length < 3) return toast('اكتب سبب الإلغاء', 1);
+      d.void = { at: new Date().toISOString(), by: user ? user.name : '', reason };
+      audit('إلغاء ' + KIND[d.kind][0], d.no + ' · ' + reason); save(); closeModal(); render(); toast('تم الإلغاء');
+    }
+  });
 }
 
 /* --- المشتريات --- */
@@ -616,8 +699,8 @@ V.purchases = () => {
   const m = model(), docs = S.docs.filter(d => d.kind === 'purchase').sort(docOrder).reverse();
   return `<div class="row"><div><h1>المشتريات</h1><p class="sub">كل شراء للبضاعة يُضاف للمخزون وتُحسب تكلفة القطعة بالمتوسط المرجح تلقائياً</p></div><span class="sp"></span><button class="btn p" data-act="new-purchase">+ فاتورة شراء</button></div>
   <div class="tbl"><table><tr><th>الرقم</th><th>التاريخ</th><th>المورد</th><th>رقم فاتورة المورد</th><th>الدفع</th>${vatOn() ? '<th class="num">قبل الضريبة</th><th class="num">الضريبة</th>' : ''}<th class="num">الإجمالي</th><th></th></tr>
-  ${docs.map(d => { const c = m.info[d.id]; return `<tr><td>${esc(d.no)}</td><td>${dd(d.date)}</td><td>${esc(party(d.partyId)?.name || '—')}</td><td>${esc(d.ref || '')}</td><td>${esc(PAY[d.pay])}</td>${vatOn() ? `<td class="num">${fmt(c.base)}</td><td class="num">${fmt(c.vat)}</td>` : ''}<td class="num"><b>${fmt(c.total)}</b></td>
-  <td class="row" style="flex-wrap:nowrap"><button class="btn s" data-act="view-purchase" data-id="${d.id}">عرض</button><button class="btn s d" data-act="del" data-id="${d.id}">حذف</button></td></tr>`; }).join('') || '<tr><td colspan="9" class="empty">لا مشتريات بعد</td></tr>'}</table></div>`;
+  ${docs.map(d => { const c = m.info[d.id]; return `<tr${vcls(d)}><td>${esc(d.no)}${vtag(d)}</td><td>${dd(d.date)}</td><td>${esc(party(d.partyId)?.name || '—')}</td><td>${esc(d.ref || '')}</td><td>${esc(PAY[d.pay])}</td>${vatOn() ? `<td class="num">${fmt(c.base)}</td><td class="num">${fmt(c.vat)}</td>` : ''}<td class="num"><b>${fmt(c.total)}</b></td>
+  <td class="row" style="flex-wrap:nowrap"><button class="btn s" data-act="view-purchase" data-id="${d.id}">عرض</button>${voidBtn(d.id)}</td></tr>`; }).join('') || '<tr><td colspan="9" class="empty">لا مشتريات بعد</td></tr>'}</table></div>`;
 };
 function purchaseDialog() {
   draft = { lines: [{ pid: '', qty: 1, cost: 0 }] };
@@ -633,8 +716,8 @@ function purchaseDialog() {
       if (!lines.length) return toast('أضف صنفاً واحداً على الأقل', 1);
       const pay = val('pu-pay'), partyId = val('pu-party');
       if (pay === 'credit' && !partyId) return toast('اختر المورد للشراء الآجل', 1);
-      const d = { id: uid(), ts: Date.now(), kind: 'purchase', no: nextNo('purchase'), date: val('pu-date') || today(), pay, partyId: partyId || null, ref: val('pu-ref'), vatable: vatOn() && val('pu-vat'), rate: curRate(), lines };
-      S.docs.push(d); save(); closeModal(); render(); toast('تم حفظ فاتورة الشراء ' + d.no);
+      const d = { kind: 'purchase', date: val('pu-date') || today(), pay, partyId: partyId || null, ref: val('pu-ref'), vatable: vatOn() && val('pu-vat'), rate: curRate(), lines };
+      addDoc(d); save(); closeModal(); render(); toast('تم حفظ فاتورة الشراء ' + d.no);
     }
   });
   puRender();
@@ -663,12 +746,12 @@ function viewPurchase(id) {
 const expenseAccounts = () => S.accounts.filter(a => ['dist', 'admin', 'zakat', 'ppe', 'prepaid'].includes(a.grp) && a.code !== '1502');
 V.expenses = () => {
   const m = model(), p = period('exp'), docs = S.docs.filter(d => d.kind === 'expense' && d.date >= p.from && d.date <= p.to).sort(docOrder).reverse();
-  const byAcc = {}; docs.forEach(d => byAcc[d.acc] = (byAcc[d.acc] || 0) + m.info[d.id].base);
+  const byAcc = {}; docs.filter(d => !d.void).forEach(d => byAcc[d.acc] = (byAcc[d.acc] || 0) + m.info[d.id].base);
   const total = Object.values(byAcc).reduce((a, b) => a + b, 0);
   return `<div class="row"><div><h1>المصروفات</h1><p class="sub">الإيجار والرواتب والكهرباء والتسويق وشراء الأثاث والتجهيزات</p></div><span class="sp"></span><button class="btn p" data-act="new-expense">+ مصروف جديد</button></div>
   ${periodPicker('exp', p.from, p.to)}
   <div class="grid g2"><div class="tbl"><table><tr><th>الرقم</th><th>التاريخ</th><th>البند</th><th>البيان</th><th class="num">المبلغ</th><th></th></tr>
-  ${docs.map(d => `<tr><td>${esc(d.no)}</td><td>${dd(d.date)}</td><td>${esc(accName(d.acc))}</td><td>${esc(d.note || '')}${d.hasVat ? ' <span class="pill">شامل ضريبة ' + fmt(m.info[d.id].vat) + '</span>' : ''}</td><td class="num"><b>${fmt(m.info[d.id].total)}</b></td><td><button class="btn s d" data-act="del" data-id="${d.id}">حذف</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">لا مصروفات في هذه الفترة</td></tr>'}</table></div>
+  ${docs.map(d => `<tr${vcls(d)}><td>${esc(d.no)}${vtag(d)}</td><td>${dd(d.date)}</td><td>${esc(accName(d.acc))}</td><td>${esc(d.note || '')}${d.hasVat ? ' <span class="pill">شامل ضريبة ' + fmt(m.info[d.id].vat) + '</span>' : ''}</td><td class="num"><b>${fmt(m.info[d.id].total)}</b></td><td>${voidBtn(d.id)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">لا مصروفات في هذه الفترة</td></tr>'}</table></div>
   <div class="card"><h2>توزيع المصروفات (بدون الضريبة)</h2>${Object.entries(byAcc).sort((a, b) => b[1] - a[1]).map(([a, v]) => `<div style="margin-bottom:10px"><div class="row"><span>${esc(accName(a))}</span><span class="sp"></span>${money(v)}</div><div class="bar"><i style="width:${total ? v / total * 100 : 0}%"></i></div></div>`).join('') || '<div class="empty">—</div>'}</div></div>`;
 };
 function expenseDialog() {
@@ -682,8 +765,8 @@ function expenseDialog() {
     saveLabel: 'حفظ المصروف', onSave: () => {
       const amount = num(val('ex-amt')); if (amount <= 0) return toast('أدخل المبلغ', 1);
       const pay = val('ex-pay'), partyId = val('ex-party'); if (pay === 'credit' && !partyId) return toast('اختر المورد للمصروف الآجل', 1);
-      const d = { id: uid(), ts: Date.now(), kind: 'expense', no: nextNo('expense'), date: val('ex-date') || today(), acc: val('ex-acc'), amount, hasVat: vatOn() && val('ex-vat'), pay, partyId: partyId || null, note: val('ex-note'), rate: curRate() };
-      S.docs.push(d); save(); closeModal(); render(); toast('تم حفظ المصروف');
+      const d = { kind: 'expense', date: val('ex-date') || today(), acc: val('ex-acc'), amount, hasVat: vatOn() && val('ex-vat'), pay, partyId: partyId || null, note: val('ex-note'), rate: curRate() };
+      addDoc(d); save(); closeModal(); render(); toast('تم حفظ المصروف');
     }
   });
 }
@@ -717,7 +800,7 @@ V.products = () => {
     return `<tr><td>${safeImg(p.photo) ? `<img class="th" src="${safeImg(p.photo)}" alt="">` : '<span class="th"></span>'}</td><td>${esc(p.sku)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.category)}</td><td>${esc(p.size)}</td><td>${esc(p.color)}</td><td class="num">${fmt(cost)}</td><td class="num">${fmt(p.price)}</td>
     <td class="num">${net ? Math.round((net - cost) / net * 100) : 0}%</td><td class="num">${s.qty <= num(S.settings.lowStock) ? `<span class="pill ${s.qty <= 0 ? 'bad' : 'warn'}">${qfmt(s.qty)}</span>` : qfmt(s.qty)}</td><td class="num">${fmt(s.value)}</td>
     <td class="row" style="flex-wrap:nowrap"><button class="btn s" data-act="edit-product" data-id="${p.id}">تعديل</button><button class="btn s" data-act="copy-product" data-id="${p.id}" title="نسخ لمقاس أو لون آخر">نسخ</button><button class="btn s" data-act="adjust" data-id="${p.id}" title="تالف، مفقود، أو تصحيح الكمية">تسوية</button></td></tr>`; }).join('') || '<tr><td colspan="12" class="empty">لا أصناف مطابقة</td></tr>'}</table></div>
-  ${adjs.length ? `<h3>آخر تسويات المخزون</h3><div class="tbl"><table><tr><th>الرقم</th><th>التاريخ</th><th>السبب</th><th>الأصناف</th><th class="num">الأثر على التكلفة</th><th></th></tr>${adjs.map(d => `<tr><td>${esc(d.no)}</td><td>${dd(d.date)}</td><td>${esc(d.reason)}</td><td>${d.lines.map(l => esc(pname(prod(l.pid))) + ': <b dir="ltr">' + (num(l.diff) > 0 ? '+' : '') + qfmt(l.diff) + '</b>').join('، ')}</td><td class="num">${fmt(model().info[d.id].total)}</td><td><button class="btn s d" data-act="del" data-id="${d.id}">حذف</button></td></tr>`).join('')}</table></div>` : ''}`;
+  ${adjs.length ? `<h3>آخر تسويات المخزون</h3><div class="tbl"><table><tr><th>الرقم</th><th>التاريخ</th><th>السبب</th><th>الأصناف</th><th class="num">الأثر على التكلفة</th><th></th></tr>${adjs.map(d => `<tr${vcls(d)}><td>${esc(d.no)}${vtag(d)}</td><td>${dd(d.date)}</td><td>${esc(d.reason)}</td><td>${d.lines.map(l => esc(pname(prod(l.pid))) + ': <b dir="ltr">' + (num(l.diff) > 0 ? '+' : '') + qfmt(l.diff) + '</b>').join('، ')}</td><td class="num">${fmt(model().info[d.id].total)}</td><td>${voidBtn(d.id)}</td></tr>`).join('')}</table></div>` : ''}`;
 };
 let photoDraft;
 const photoHtml = u => safeImg(u) ? `<img class="th big" src="${safeImg(u)}" alt="">` : '<span class="th big"></span>';
@@ -735,10 +818,12 @@ function productDialog(id, copyFrom, after) {
     saveLabel: 'حفظ', extra: id && !used ? `<button class="btn d" data-act="del-product" data-id="${id}">حذف الصنف</button>` : '',
     onSave: () => {
       const name = val('p-name'); if (!name) return toast('اكتب اسم الصنف', 1);
+      const LD = S.settings.lockDate; if (LD && LD >= S.settings.startDate && (num(val('p-oq')) !== num(p.openQty) || num(val('p-oc')) !== num(p.openCost))) return toast('الرصيد الافتتاحي ضمن فترة مقفلة ولا يمكن تعديله', 1);
       const sku = val('p-sku'); if (sku && S.products.some(x => x.sku === sku && x.id !== id)) return toast('الرمز مستخدم لصنف آخر', 1);
       const data = { name, sku, category: val('p-cat'), size: val('p-size'), color: val('p-color'), price: num(val('p-price')), openQty: num(val('p-oq')), openCost: num(val('p-oc')), photo: photoDraft || '' };
       let pid = id;
-      if (id) Object.assign(prod(id), data); else { pid = uid(); S.products.push({ id: pid, ...data }); }
+      if (id) { const o = prod(id), ch = []; if (num(o.price) !== data.price) ch.push(`السعر ${fmt(o.price)} ← ${fmt(data.price)}`); if (o.name !== name) ch.push(`الاسم «${o.name}» ← «${name}»`); if (num(o.openQty) !== data.openQty || num(o.openCost) !== data.openCost) ch.push('تعديل الرصيد الافتتاحي'); Object.assign(o, data); audit('تعديل صنف', pname(o) + (ch.length ? ' · ' + ch.join('، ') : '')); }
+      else { pid = uid(); S.products.push({ id: pid, ...data }); audit('إضافة صنف', pname(data) + ' · ' + fmt(data.price) + ' ' + CUR); }
       save(); closeModal(); if (after) after(pid); else render(); toast('تم حفظ الصنف');
     }
   });
@@ -764,7 +849,7 @@ function adjustDialog(pid) {
     wide: !pid, saveLabel: 'حفظ التسوية', onSave: () => {
       const lines = Object.entries(draft.counted).filter(([, v]) => v !== '').map(([id, v]) => ({ pid: id, diff: Math.round((num(v) - m.st[id].qty) * 1000) / 1000 })).filter(l => l.diff);
       if (!lines.length) return toast('لا توجد فروقات لتسجيلها', 1);
-      S.docs.push({ id: uid(), ts: Date.now(), kind: 'adjust', no: nextNo('adjust'), date: val('ad-date') || today(), reason: val('ad-reason'), lines });
+      addDoc({ kind: 'adjust', date: val('ad-date') || today(), reason: val('ad-reason'), lines });
       save(); closeModal(); render(); toast('تم تسجيل تسوية المخزون');
     }
   });
@@ -772,22 +857,22 @@ function adjustDialog(pid) {
 
 /* --- العملاء والموردون --- */
 function customerStats(id) {
-  const m = model(), docs = S.docs.filter(d => (d.kind === 'sale' || d.kind === 'return') && d.partyId === id).sort(docOrder);
+  const m = model(), docs = live().filter(d => (d.kind === 'sale' || d.kind === 'return') && d.partyId === id).sort(docOrder);
   let total = 0, n = 0, last = ''; const cat = {};
   docs.forEach(d => { const sg = d.kind === 'sale' ? 1 : -1, c = m.info[d.id]; total += sg * c.total; if (d.kind === 'sale') { n++; last = d.date; } c.lines.forEach(l => { const k = prod(l.pid)?.category || 'أخرى'; cat[k] = (cat[k] || 0) + sg * l.base; }); });
   const fav = Object.entries(cat).sort((a, b) => b[1] - a[1])[0];
   return { docs, total: rd(total), n, last, fav: fav ? fav[0] : '' };
 }
 V.parties = () => {
-  const m = model(), k = tab.parties || 'customer';
+  const m = model(), k = can('suppliers') ? (tab.parties || 'customer') : 'customer';
   const cs = {}; if (k === 'customer') S.parties.filter(p => p.kind === k).forEach(p => cs[p.id] = customerStats(p.id));
   const list = S.parties.filter(p => p.kind === k).sort((a, b) => k === 'customer' ? cs[b.id].total - cs[a.id].total : a.name.localeCompare(b.name, 'ar'));
   const bal = p => k === 'customer' ? (m.partyBal[p.id] || 0) : -(m.partyBal[p.id] || 0);
   return `<div class="row"><div><h1>العملاء والموردون</h1><p class="sub">متابعة الديون: ما لك عند العملاء وما عليك للموردين</p></div><span class="sp"></span><button class="btn p" data-act="edit-party" data-k="${k}">+ ${k === 'customer' ? 'عميل' : 'مورد'} جديد</button></div>
-  <div class="tabs"><a class="${k === 'customer' ? 'on' : ''}" data-act="tab" data-t="parties" data-v="customer">العملاء</a><a class="${k === 'supplier' ? 'on' : ''}" data-act="tab" data-t="parties" data-v="supplier">الموردون</a></div>
+  <div class="tabs"><a class="${k === 'customer' ? 'on' : ''}" data-act="tab" data-t="parties" data-v="customer">العملاء</a>${can('suppliers') ? `<a class="${k === 'supplier' ? 'on' : ''}" data-act="tab" data-t="parties" data-v="supplier">الموردون</a>` : ''}</div>
   <div class="tbl"><table><tr><th>الاسم</th><th>الهاتف</th>${vatOn() ? '<th>الرقم الضريبي</th>' : ''}${k === 'customer' ? '<th class="num">الزيارات</th><th class="num">إجمالي المشتريات</th><th>آخر زيارة</th>' : ''}<th class="num">${k === 'customer' ? 'المستحق لنا' : 'المستحق علينا'}</th><th></th></tr>
   ${list.map(p => `<tr><td><b>${esc(p.name)}</b></td><td dir="ltr" style="text-align:right">${esc(p.phone)}</td>${vatOn() ? `<td>${esc(p.vat)}</td>` : ''}${k === 'customer' ? `<td class="num">${cs[p.id].n}</td><td class="num">${fmt(cs[p.id].total)}</td><td>${cs[p.id].last ? dd(cs[p.id].last) : '—'}</td>` : ''}<td class="num">${bal(p) ? `<b>${fmt(bal(p))}</b>` : `<span class="muted">${fmt(0)}</span>`}</td>
-  <td class="row" style="flex-wrap:nowrap">${k === 'customer' ? `<button class="btn s" data-act="profile" data-id="${p.id}">ملف العميل</button>` : ''}<button class="btn s" data-act="pay-party" data-id="${p.id}">${k === 'customer' ? 'قبض دفعة' : 'سداد دفعة'}</button><button class="btn s" data-act="stmt" data-id="${p.id}">كشف حساب</button><button class="btn s" data-act="edit-party" data-id="${p.id}" data-k="${k}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">لا يوجد</td></tr>'}
+  <td class="row" style="flex-wrap:nowrap">${k === 'customer' ? `<button class="btn s" data-act="profile" data-id="${p.id}">ملف العميل</button>` : ''}${can('cash') ? `<button class="btn s" data-act="pay-party" data-id="${p.id}">${k === 'customer' ? 'قبض دفعة' : 'سداد دفعة'}</button><button class="btn s" data-act="stmt" data-id="${p.id}">كشف حساب</button>` : ''}<button class="btn s" data-act="edit-party" data-id="${p.id}" data-k="${k}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">لا يوجد</td></tr>'}
   </table></div>`;
 };
 function partyDialog(kind, id, after) {
@@ -797,8 +882,8 @@ function partyDialog(kind, id, after) {
     onSave: () => {
       const name = val('pt-name'); if (!name) return toast('اكتب الاسم', 1);
       let pid = id;
-      if (id) Object.assign(p, { name, phone: val('pt-phone'), vat: vatOn() ? val('pt-vat') : (p.vat || ''), notes: val('pt-notes') });
-      else { pid = uid(); S.parties.push({ id: pid, kind, name, phone: val('pt-phone'), vat: val('pt-vat'), notes: val('pt-notes') }); }
+      if (id) { Object.assign(p, { name, phone: val('pt-phone'), vat: vatOn() ? val('pt-vat') : (p.vat || ''), notes: val('pt-notes') }); audit('تعديل بيانات ' + (kind === 'customer' ? 'عميل' : 'مورد'), name); }
+      else { pid = uid(); S.parties.push({ id: pid, kind, name, phone: val('pt-phone'), vat: val('pt-vat'), notes: val('pt-notes') }); audit('إضافة ' + (kind === 'customer' ? 'عميل' : 'مورد'), name); }
       save(); if (after) { after(pid); } else { closeModal(); render(); } toast('تم الحفظ');
     }
   });
@@ -821,7 +906,7 @@ function partyPayDialog(id) {
     onSave: () => {
       const amount = num(val('pp-amt')); if (amount <= 0) return toast('أدخل المبلغ', 1);
       const kind = isC ? 'receipt' : 'payment';
-      S.docs.push({ id: uid(), ts: Date.now(), kind, no: nextNo(kind), date: val('pp-date') || today(), partyId: id, amount, pay: val('pp-pay'), note: val('pp-note') });
+      addDoc({ kind, date: val('pp-date') || today(), partyId: id, amount, pay: val('pp-pay'), note: val('pp-note') });
       save(); closeModal(); render(); toast('تم تسجيل ' + KIND[kind][0]);
     }
   });
@@ -853,7 +938,7 @@ function capitalDialog() {
   <div class="f"><label>أُودع في</label><select id="c-pay">${opt('bank', 'البنك')}${opt('cash', 'الصندوق')}</select></div>`, {
     onSave: () => {
       const amount = num(val('c-amt')); if (amount <= 0) return toast('أدخل المبلغ', 1);
-      S.docs.push({ id: uid(), ts: Date.now(), kind: 'capital', no: nextNo('capital'), date: val('c-date') || today(), amount, pay: val('c-pay') });
+      addDoc({ kind: 'capital', date: val('c-date') || today(), amount, pay: val('c-pay') });
       save(); closeModal(); render(); toast('تم التسجيل');
     }
   });
@@ -862,7 +947,7 @@ function transferDialog(from, to) {
   modal(`تحويل من ${accName(from)} إلى ${accName(to)}`, `<div class="grid g2">${field('t-amt', 'المبلغ', '', 'number', 'min="0" step="0.001"')}${field('t-date', 'التاريخ', today(), 'date')}</div>`, {
     onSave: () => {
       const amount = num(val('t-amt')); if (amount <= 0) return toast('أدخل المبلغ', 1);
-      S.docs.push({ id: uid(), ts: Date.now(), kind: 'transfer', no: nextNo('transfer'), date: val('t-date') || today(), amount, from, to });
+      addDoc({ kind: 'transfer', date: val('t-date') || today(), amount, from, to });
       save(); closeModal(); render(); toast('تم التحويل');
     }
   });
@@ -933,7 +1018,7 @@ function glTable(p) {
 }
 function itemsTable(p) {
   const m = model(), agg = {};
-  S.docs.filter(d => (d.kind === 'sale' || d.kind === 'return') && d.date >= p.from && d.date <= p.to).forEach(d => {
+  live().filter(d => (d.kind === 'sale' || d.kind === 'return') && d.date >= p.from && d.date <= p.to).forEach(d => {
     const sg = d.kind === 'sale' ? 1 : -1;
     m.info[d.id].lines.forEach(l => { const a = agg[l.pid] || (agg[l.pid] = { q: 0, rev: 0, cost: 0 }); a.q += sg * num(l.qty); a.rev += sg * l.base; a.cost += sg * l.cost; });
   });
@@ -952,7 +1037,7 @@ function invTable() {
 /* --- ضريبة القيمة المضافة --- */
 function vatSummary(from, to) {
   const m = model(), r = { sales: 0, salesVat: 0, ret: 0, retVat: 0, pur: 0, purVat: 0, exp: 0, expVat: 0, nonVat: 0 };
-  S.docs.filter(d => d.date >= from && d.date <= to).forEach(d => {
+  live().filter(d => d.date >= from && d.date <= to).forEach(d => {
     const c = m.info[d.id];
     if (d.kind === 'sale') { r.sales += c.base; r.salesVat += c.vat; }
     if (d.kind === 'return') { r.ret += c.base; r.retVat += c.vat; }
@@ -980,7 +1065,7 @@ V.vat = () => {
   <div class="card"><h2>سداد الضريبة</h2><p>رصيد الضريبة المستحق حالياً في الدفاتر: <b>${money(bs.vatLiab - bs.vatAsset)}</b> ${CUR}</p>
   <p class="muted">بعد سداد الإقرار للجهة الضريبية، سجّل السداد هنا لتصفير حسابات الضريبة (يُخصم من البنك).</p>
   <div class="row"><input type="date" id="vp-date" value="${today()}" style="max-width:180px"><button class="btn p" data-act="vatpay">تسجيل سداد الضريبة</button></div>
-  ${pays.length ? `<h3>السدادات السابقة</h3><table>${pays.map(d => `<tr><td>${esc(d.no)}</td><td>${dd(d.date)}</td><td class="num">${fmt(model().info[d.id].total)}</td><td><button class="btn s d" data-act="del" data-id="${d.id}">حذف</button></td></tr>`).join('')}</table>` : ''}</div>`;
+  ${pays.length ? `<h3>السدادات السابقة</h3><table>${pays.map(d => `<tr${vcls(d)}><td>${esc(d.no)}${vtag(d)}</td><td>${dd(d.date)}</td><td class="num">${fmt(model().info[d.id].total)}</td><td>${voidBtn(d.id)}</td></tr>`).join('')}</table>` : ''}</div>`;
 };
 
 /* --- XBRL --- */
@@ -1065,7 +1150,7 @@ V.journal = () => {
     ${S.accounts.map(a => `<tr><td>${a.code}</td><td>${esc(a.name)}</td><td>${{ A: 'أصول', L: 'التزامات', E: 'حقوق ملكية', R: 'إيرادات', X: 'مصروفات' }[a.type]}</td><td><span class="pill">${GROUPS[a.grp]}</span></td><td class="num">${fmt(natural(a, b[a.code] || 0))}</td></tr>`).join('')}</table></div>`
     : `<div class="row" style="margin-bottom:10px"><span class="muted">جميع القيود تُنشأ تلقائياً من العمليات. القيد اليدوي للمحاسب (إهلاك، تسويات، زكاة...)</span><span class="sp"></span><button class="btn p" data-act="new-journal">+ قيد يدوي</button></div>
     <div class="tbl"><table><tr><th>التاريخ</th><th>البيان</th><th>الحساب</th><th class="num">مدين</th><th class="num">دائن</th><th></th></tr>
-    ${[...m.entries].reverse().slice(0, 200).map(e => e.lines.map((l, i) => `<tr${i === 0 ? ' style="border-top:2px solid var(--line)"' : ''}><td>${i === 0 ? dd(e.date) : ''}</td><td>${i === 0 ? esc(e.memo) : ''}</td><td>${l.dr ? '' : '&nbsp;&nbsp;&nbsp;&nbsp;'}${esc(accName(l.acc))}</td><td class="num">${l.dr ? fmt(l.dr) : ''}</td><td class="num">${l.cr ? fmt(l.cr) : ''}</td><td>${i === 0 && e.doc && S.docs.find(d => d.id === e.doc)?.kind === 'journal' ? `<button class="btn s d" data-act="del" data-id="${e.doc}">حذف</button>` : ''}</td></tr>`).join('')).join('') || '<tr><td colspan="6" class="empty">لا قيود</td></tr>'}</table></div>`;
+    ${[...m.entries].reverse().slice(0, 200).map(e => e.lines.map((l, i) => `<tr${i === 0 ? ' style="border-top:2px solid var(--line)"' : ''}><td>${i === 0 ? dd(e.date) : ''}</td><td>${i === 0 ? esc(e.memo) : ''}</td><td>${l.dr ? '' : '&nbsp;&nbsp;&nbsp;&nbsp;'}${esc(accName(l.acc))}</td><td class="num">${l.dr ? fmt(l.dr) : ''}</td><td class="num">${l.cr ? fmt(l.cr) : ''}</td><td>${i === 0 && e.doc && S.docs.find(d => d.id === e.doc)?.kind === 'journal' ? voidBtn(e.doc) : ''}</td></tr>`).join('')).join('') || '<tr><td colspan="6" class="empty">لا قيود</td></tr>'}</table></div>`;
   return `<h1>القيود ودليل الحسابات</h1><p class="sub">للمحاسب أو المراجع: كل عملية في البرنامج تُترجم إلى قيد مزدوج متوازن</p>
   <div class="tabs"><a class="${t === 'coa' ? 'on' : ''}" data-act="tab" data-t="journal" data-v="coa">دليل الحسابات</a><a class="${t === 'je' ? 'on' : ''}" data-act="tab" data-t="journal" data-v="je">دفتر اليومية</a></div>${body}`;
 };
@@ -1087,7 +1172,7 @@ function journalDialog() {
       const d = rd(lines.reduce((s, l) => s + l.dr, 0)), c = rd(lines.reduce((s, l) => s + l.cr, 0));
       if (lines.length < 2) return toast('القيد يحتاج سطرين على الأقل', 1);
       if (Math.abs(d - c) > 0.5 / F || !d) return toast('القيد غير متوازن: المدين يجب أن يساوي الدائن', 1);
-      S.docs.push({ id: uid(), ts: Date.now(), kind: 'journal', no: nextNo('journal'), date: val('j-date') || today(), note: val('j-note'), lines });
+      addDoc({ kind: 'journal', date: val('j-date') || today(), note: val('j-note'), lines });
       save(); closeModal(); render(); toast('تم حفظ القيد');
     }
   });
@@ -1111,9 +1196,163 @@ function accountDialog() {
       const [type, grp, pre] = val('a-kind').split('|');
       let n = 1; while (acc(pre + String(n).padStart(2, '0'))) n++;
       S.accounts.push({ code: pre + String(n).padStart(2, '0'), name, type, grp });
-      S.accounts.sort((a, b) => a.code.localeCompare(b.code)); save(); closeModal(); render(); toast('تمت الإضافة');
+      audit('إضافة حساب', name); S.accounts.sort((a, b) => a.code.localeCompare(b.code)); save(); closeModal(); render(); toast('تمت الإضافة');
     }
   });
+}
+
+/* --- الأمان والمستخدمين --- */
+V.security = () => {
+  if (!vault) return `<h1>الأمان والمستخدمين</h1><p class="sub">احمِ حساباتك بكلمة مرور وتشفير، وأضف موظفيك بصلاحيات محددة</p>
+  <div class="card"><h2>الحماية غير مفعّلة</h2><p>حالياً أي شخص يفتح هذا المتصفح يرى كل الحسابات. عند التفعيل:</p>
+  <ul><li>تُشفَّر كل البيانات على الجهاز بتشفير AES-256، ولا تُقرأ إلا بكلمة المرور.</li><li>يُقفل البرنامج تلقائياً بعد مدة عدم استخدام.</li><li>تضيف محاسباً أو كاشيراً بصلاحيات محدودة، وكل عملية تُسجَّل باسم من سوّاها.</li><li>تحصل على <b>مفتاح استرداد</b> تحتفظ به للطوارئ إذا نسيت كلمة المرور.</li></ul>
+  <button class="btn p big" data-act="sec-enable">🔐 تفعيل الحماية</button></div>`;
+  const lk = S.settings.lockDate || '';
+  return `<h1>الأمان والمستخدمين</h1><p class="sub">البيانات مشفّرة على هذا الجهاز · أنت مسجّل باسم <b>${esc(user.name)}</b></p>
+  <div class="card"><div class="row"><h2 style="margin:0">المستخدمون</h2><span class="sp"></span><button class="btn p" data-act="sec-adduser">+ مستخدم</button></div>
+  <div class="tbl" style="margin-top:12px"><table><tr><th>الاسم</th><th>الدور</th><th>ما يستطيع عمله</th><th></th></tr>
+  ${vault.users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === user.id ? ' <span class="pill a">أنت</span>' : ''}</td><td>${ROLES[u.role]}</td><td class="muted" style="font-size:13px">${{ owner: 'كل شيء، بما فيه المستخدمون والإعدادات', accountant: 'كل العمليات والتقارير والإلغاء، بدون الإعدادات والمستخدمين', cashier: 'البيع وعرض الفواتير وإضافة العملاء فقط، بدون التكاليف والأرباح' }[u.role]}</td>
+  <td class="row" style="flex-wrap:nowrap"><button class="btn s" data-act="sec-reset" data-id="${u.id}">كلمة المرور</button>${u.id !== user.id ? `<button class="btn s d" data-act="sec-deluser" data-id="${u.id}">حذف</button>` : ''}</td></tr>`).join('')}</table></div></div>
+  <div class="grid g2"><div class="card"><h2>القفل التلقائي وإقفال الفترات</h2>
+    <div class="f"><label for="sec-auto">قفل البرنامج بعد عدم الاستخدام لمدة</label><select id="sec-auto">${[[5, '5 دقائق'], [10, '10 دقائق'], [15, '15 دقيقة'], [30, '30 دقيقة'], [60, 'ساعة'], [0, 'لا يُقفل تلقائياً']].map(([v, l]) => opt(v, l, vault.autoLock ?? 10)).join('')}</select></div>
+    <div class="f"><label for="sec-lock">إقفال الفترة حتى تاريخ (لا تسجيل ولا إلغاء قبله)</label><input type="date" id="sec-lock" value="${lk}"></div>
+    <p class="muted" style="font-size:13px">بعد اعتماد حسابات شهر أو سنة من مراقب الحسابات، أقفلها حتى لا يتغير شيء فيها.</p>
+    <button class="btn p" data-act="sec-save">حفظ</button></div>
+  <div class="card"><h2>مفتاح الاسترداد والحماية</h2><p>إذا نسي المالك كلمة المرور، فمفتاح الاسترداد هو الطريقة الوحيدة لفتح البيانات. لا أحد آخر، ولا نحن، يستطيع فتحها.</p>
+    <div class="row"><button class="btn" data-act="sec-recovery">🔑 إنشاء مفتاح استرداد جديد</button><button class="btn d" data-act="sec-disable">إيقاف الحماية</button></div></div></div>`;
+};
+function pass(id) { const el = document.getElementById(id); return el ? el.value : ''; }
+function checkPass(p1, p2, role) {
+  const min = role === 'cashier' ? 6 : 8;
+  if (p1 !== p2) return 'كلمتا المرور غير متطابقتين';
+  if (p1.length < min) return `كلمة المرور يجب ألا تقل عن ${min} ${role === 'cashier' ? 'أرقام أو حروف' : 'حروف'}`;
+  if (/^(.)\1+$/.test(p1) || /^(0123456789|123456789|12345678|1234567|123456|password|qwerty)/i.test(p1)) return 'كلمة المرور سهلة التخمين، اختر غيرها';
+  return '';
+}
+function showRecovery(code) {
+  modal('مفتاح الاسترداد', `<p>اكتب هذا المفتاح على ورقة واحفظها في مكان آمن خارج المحل. يُعرض <b>مرة واحدة فقط</b>.</p>
+    <div style="font-size:24px;font-weight:700;letter-spacing:2px;text-align:center;direction:ltr;background:var(--accent-2);border-radius:10px;padding:16px;margin:12px 0;font-family:monospace">${esc(code)}</div>
+    <p class="muted">إذا نسيت كلمة مرور المالك وضاع هذا المفتاح، لن يمكن فتح البيانات أبداً.</p>`, { extra: `<button class="btn p" data-act="print-modal">🖨️ طباعة</button>` });
+}
+function userDialog(id) {
+  const u = id && vault.users.find(x => x.id === id);
+  modal(u ? 'تغيير كلمة مرور: ' + u.name : 'إضافة مستخدم', `${u ? '' : `${field('u-name', 'الاسم', '')}<div class="f"><label for="u-role">الدور</label><select id="u-role">${opt('cashier', 'كاشير (بيع فقط)')}${opt('accountant', 'محاسب')}${opt('owner', 'مالك (كل الصلاحيات)')}</select></div>`}
+    <div class="grid g2">${field('u-p1', 'كلمة المرور', '', 'password', 'autocomplete="new-password"')}${field('u-p2', 'تأكيد كلمة المرور', '', 'password', 'autocomplete="new-password"')}</div>`, {
+    onSave: async () => {
+      const role = u ? u.role : val('u-role'), name = u ? u.name : val('u-name');
+      if (!name) return toast('اكتب الاسم', 1);
+      if (!u && vault.users.some(x => x.name === name)) return toast('يوجد مستخدم بنفس الاسم', 1);
+      const err = checkPass(pass('u-p1'), pass('u-p2'), role); if (err) return toast(err, 1);
+      const w = await wrapFor(pass('u-p1'), DEKraw);
+      if (u) { Object.assign(u, w); audit('تغيير كلمة مرور', u.name); }
+      else { vault.users.push({ id: uid(), name, role, ...w }); audit('إضافة مستخدم', name + ' · ' + ROLES[role]); }
+      saveVault(); save(); closeModal(); render(); toast('تم الحفظ');
+    }
+  });
+}
+function enableDialog() {
+  modal('تفعيل الحماية', `<p>أنشئ حساب المالك. استخدم كلمة مرور قوية لا تستخدمها في مكان آخر.</p>${field('e-name', 'اسمك', '')}
+    <div class="grid g2">${field('e-p1', 'كلمة المرور (8 حروف على الأقل)', '', 'password', 'autocomplete="new-password"')}${field('e-p2', 'تأكيد كلمة المرور', '', 'password', 'autocomplete="new-password"')}</div>`, {
+    saveLabel: 'تفعيل وتشفير البيانات', onSave: async () => {
+      const name = val('e-name'); if (!name) return toast('اكتب اسمك', 1);
+      const err = checkPass(pass('e-p1'), pass('e-p2'), 'owner'); if (err) return toast(err, 1);
+      const raw = rand(32), code = recoveryCode(), owner = { id: uid(), name, role: 'owner', ...(await wrapFor(pass('e-p1'), raw)) };
+      vault = { v: 1, users: [owner], recovery: await wrapFor(normCode(code), raw), autoLock: 10, fails: 0, last: owner.id };
+      DEKraw = raw; DEK = await importDek(raw); user = { id: owner.id, name, role: 'owner' };
+      saveVault(); audit('تفعيل الحماية والتشفير'); save(); await writeQ;
+      closeModal(); render(); showRecovery(code);
+    }
+  });
+}
+V.audit = () => {
+  const q = (tab.auditq || '').toLowerCase(), who = tab.auditu || '', all = (S.audit || []);
+  const users = [...new Set(all.map(a => a.user).filter(Boolean))];
+  const list = all.filter(a => (!who || a.user === who) && (!q || (a.action + ' ' + a.detail).toLowerCase().includes(q))).slice().reverse().slice(0, 500);
+  const t = iso => { const d = new Date(iso); return d.toLocaleDateString('en-CA') + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+  return `<div class="row"><div><h1>سجل العمليات</h1><p class="sub">كل إضافة أو تعديل أو إلغاء يُسجَّل هنا بالتاريخ والوقت واسم المستخدم، ولا يمكن حذفه</p></div><span class="sp"></span><button class="btn" data-act="audit-csv">⬇️ Excel (CSV)</button></div>
+  <div class="row" style="margin-bottom:10px"><input placeholder="🔎 بحث في السجل" value="${esc(tab.auditq || '')}" data-in="auditq" style="max-width:280px">${users.length ? `<select data-ch="auditu" style="max-width:200px">${opt('', 'كل المستخدمين', who)}${users.map(u => opt(u, u, who)).join('')}</select>` : ''}<span class="muted">${all.length} عملية</span></div>
+  <div class="tbl"><table id="audit-tbl"><tr><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>التفاصيل</th></tr>
+  ${list.map(a => `<tr><td dir="ltr" style="text-align:right;white-space:nowrap">${esc(t(a.ts))}</td><td>${esc(a.user || '—')}</td><td>${esc(a.action)}</td><td class="muted">${esc(a.detail).replace(/\d{4}-\d{2}-\d{2}/g, m => `<span dir="ltr">${m}</span>`)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا عمليات مسجلة بعد</td></tr>'}</table></div>`;
+};
+
+/* --- شاشة الدخول --- */
+let failMsg = '';
+function showLock(mode = 'login') {
+  $('.app').style.display = 'none'; $('#main').innerHTML = ''; $('#nav').innerHTML = '';
+  const L = $('#lock'); L.hidden = false;
+  const wait = Math.ceil(Math.max(0, (vault.lockUntil || 0) - Date.now()) / 1000);
+  L.innerHTML = `<form class="lockbox" data-form="${mode}" autocomplete="off"><div class="lb-brand"><span dir="ltr">Jarda</span><small>جردة</small></div>
+  ${mode === 'login' ? `<p class="muted">البيانات محمية ومشفّرة. سجّل الدخول للمتابعة.</p>
+    <div class="f"><label for="lk-user">المستخدم</label><select id="lk-user">${vault.users.map(u => opt(u.id, u.name + ' (' + ROLES[u.role] + ')', vault.last)).join('')}</select></div>
+    <div class="f"><label for="lk-pass">كلمة المرور</label><input type="password" id="lk-pass" autocomplete="current-password"></div>
+    <button class="btn p big" style="width:100%" type="submit">دخول</button>
+    <p id="lk-msg" class="${failMsg ? 'lk-bad' : 'muted'}">${wait ? `محاولات كثيرة خاطئة. انتظر ${wait} ثانية.` : esc(failMsg)}</p>
+    <a href="#" data-act="lk-mode" data-m="recover">نسيت كلمة مرور المالك؟</a>`
+  : `<p>أدخل مفتاح الاسترداد الذي حفظته عند تفعيل الحماية، ثم اختر كلمة مرور جديدة للمالك.</p>
+    ${field('rc-code', 'مفتاح الاسترداد', '', 'text', 'dir="ltr" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"')}
+    <div class="grid g2">${field('rc-p1', 'كلمة مرور جديدة', '', 'password')}${field('rc-p2', 'تأكيدها', '', 'password')}</div>
+    <button class="btn p big" style="width:100%" type="submit">فتح البيانات</button><p id="lk-msg" class="lk-bad">${esc(failMsg)}</p>
+    <a href="#" data-act="lk-mode" data-m="login">رجوع لتسجيل الدخول</a>`}</form>`;
+  failMsg = '';
+  const f = $(mode === 'login' ? '#lk-pass' : '#rc-code'); if (f) f.focus();
+}
+function hideLock() { $('#lock').hidden = true; $('#lock').innerHTML = ''; $('.app').style.display = ''; }
+function firstView() { return ['home', 'pos', ...VIEWS.filter(v => v !== '-').map(v => v[0])].find(canView); }
+async function doLogin() {
+  const now = Date.now(), msg = t => { const m = $('#lk-msg'); if (m) { m.textContent = t; m.className = 'lk-bad'; } };
+  if ((vault.lockUntil || 0) > now) return msg(`انتظر ${Math.ceil((vault.lockUntil - now) / 1000)} ثانية قبل المحاولة مرة أخرى`);
+  const u = vault.users.find(x => x.id === val('lk-user')), btn = $('#lock button[type=submit]'); if (!u) return;
+  btn.disabled = true; btn.textContent = 'جارٍ التحقق...';
+  let raw;
+  try { raw = await unwrapWith(pass('lk-pass'), u); }
+  catch (e) {
+    vault.fails = (vault.fails || 0) + 1; if (vault.fails >= 5) vault.lockUntil = now + Math.min(15 * 60000, 30000 * 2 ** (vault.fails - 5)); saveVault();
+    failMsg = 'كلمة المرور غير صحيحة'; return showLock();
+  }
+  const fails = vault.fails || 0;
+  await openData(raw); user = { id: u.id, name: u.name, role: u.role };
+  vault.fails = 0; vault.lockUntil = 0; vault.last = u.id; saveVault();
+  audit('تسجيل دخول', fails ? `سبقته ${fails} محاولة خاطئة` : ''); save();
+  hideLock(); lastAct = Date.now(); if (!canView(route)) route = firstView(); render();
+  if (fails && user.role === 'owner') toast(`تنبيه: ${fails} محاولة دخول خاطئة منذ آخر دخول`, 1);
+}
+async function doRecover() {
+  const err = checkPass(pass('rc-p1'), pass('rc-p2'), 'owner'); if (err) { failMsg = err; return showLock('recover'); }
+  let raw; try { raw = await unwrapWith(normCode(val('rc-code')), vault.recovery); } catch (e) { failMsg = 'مفتاح الاسترداد غير صحيح'; return showLock('recover'); }
+  const o = vault.users.find(x => x.role === 'owner'); Object.assign(o, await wrapFor(pass('rc-p1'), raw));
+  vault.fails = 0; vault.lockUntil = 0; vault.last = o.id; saveVault();
+  await openData(raw); user = { id: o.id, name: o.name, role: 'owner' }; audit('استعادة الدخول بمفتاح الاسترداد', o.name); save();
+  hideLock(); route = firstView(); render(); toast('تم فتح البيانات وتعيين كلمة مرور جديدة');
+}
+function lockNow() {
+  if (!vault || !S) return;
+  audit('قفل البرنامج'); save(); $('.app').style.display = 'none'; closeModal(); $('#ask').innerHTML = '';
+  writeQ.then(() => { S = null; M = null; DEK = null; DEKraw = null; user = null; cart = null; showLock(); });
+}
+let lastAct = Date.now();
+['pointerdown', 'keydown', 'wheel'].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); }, true));
+setInterval(() => { if (vault && S && vault.autoLock && Date.now() - lastAct > vault.autoLock * 60000) lockNow(); }, 15000);
+
+/* --- النسخ الاحتياطي المشفّر --- */
+function backupDialog() {
+  modal('تنزيل نسخة احتياطية', `<p>احفظ الملف في مكانين (مثل iCloud وفلاش). ${vault ? 'التشفير إلزامي لأن الحماية مفعّلة.' : 'ننصح بكلمة مرور حتى لا يقرأ الملفَ أحد لو ضاع.'}</p>
+    <div class="grid g2">${field('bk-p1', 'كلمة مرور النسخة', '', 'password', 'autocomplete="new-password"')}${field('bk-p2', 'تأكيدها', '', 'password', 'autocomplete="new-password"')}</div>
+    <p class="muted" style="font-size:13px">ستحتاج كلمة المرور هذه عند الاسترجاع. إن ضاعت لا يمكن فتح النسخة.</p>`, {
+    saveLabel: 'تنزيل', onSave: async () => {
+      const p1 = pass('bk-p1');
+      if (p1 || vault) { const err = checkPass(p1, pass('bk-p2'), 'owner'); if (err) return toast(err, 1); }
+      audit('تنزيل نسخة احتياطية', p1 ? 'مشفّرة' : 'غير مشفّرة'); save();
+      let out = JSON.stringify(S);
+      if (p1) { const salt = rand(16); out = JSON.stringify({ jarda_backup: 1, enc: 1, salt: b64(salt), iter: ITER, ...(await aesEnc(await kek(p1, salt), te.encode(out))) }); }
+      download(`jarda-backup-${today()}${p1 ? '-encrypted' : ''}.json`, out, 'application/json'); closeModal(); toast('تم تنزيل النسخة الاحتياطية');
+    }
+  });
+}
+function applyRestore(d, name) {
+  if (d.v !== 1 || !Array.isArray(d.docs)) return toast('الملف ليس نسخة احتياطية صالحة', 1);
+  ask('استبدال البيانات الحالية بالنسخة الاحتياطية؟ (نزّل نسخة من بياناتك الحالية أولاً إن احتجتها)', () => {
+    S = migrate(d); audit('استرجاع نسخة احتياطية', name); save(); cart = null; go(firstView()); toast('تم الاسترجاع');
+  }, 'استرجاع');
 }
 
 /* --- الإعدادات --- */
@@ -1144,7 +1383,7 @@ function loadDemo() {
   demoData();
 }
 function demoData() {
-  S = defaults();
+  const keepAudit = S.audit || []; S = defaults(); S.audit = keepAudit; audit('تحميل بيانات تجريبية');
   const y = new Date().getFullYear(), t = today();
   Object.assign(S.settings, { name: 'شركة لمسة للأزياء ذ.م.م', cr: '412345', vat: '', address: 'السالمية، قطعة 10، شارع سالم المبارك', phone: '22000000', startDate: [y + '-01-01', addDays(t, -80)].sort()[0] });
   const P = (name, category, size, color, price, sku) => { const p = { id: uid(), name, category, size, color, price, sku, openQty: 0, openCost: 0 }; S.products.push(p); return p.id; };
@@ -1196,10 +1435,10 @@ function demoData() {
 
 /* ---------- التحكم بالأحداث ---------- */
 const ACT = {
-  go: el => go(el.dataset.r),
+  go: el => canView(el.dataset.r) ? go(el.dataset.r) : toast('ليست لديك صلاحية', 1),
   tab: el => { tab[el.dataset.t] = el.dataset.v; render(); },
   mclose: closeModal,
-  msave: () => modalSave && modalSave(),
+  msave: el => { if (!modalSave || el.disabled) return; el.disabled = true; Promise.resolve().then(() => modalSave()).catch(onErr).finally(() => { el.disabled = false; }); },
   demo: loadDemo,
   add: el => addToCart(el.dataset.id),
   rm: el => { cart.lines.splice(+el.dataset.i, 1); $('#cart').innerHTML = cartHtml(); },
@@ -1212,14 +1451,14 @@ const ACT = {
   profile: el => profileDialog(el.dataset.id),
   adjust: el => adjustDialog(el.dataset.id),
   'p-nophoto': el => { photoDraft = ''; $('#p-ph').innerHTML = photoHtml(''); el.remove(); },
-  nologo: () => { S.settings.logo = ''; save(); render(); },
+  nologo: () => { S.settings.logo = ''; audit('إزالة الشعار'); save(); render(); },
   'daily-csv': () => download('ملخص-المبيعات.csv', tableToCsv($('#daily-tbl table')), 'text/csv'),
   'daily-print': () => { const p = period('daily'); printHtml(`<div class="doc-print">${repHead('ملخص المبيعات والأرباح', `للفترة من ${dd(p.from)} إلى ${dd(p.to)}`)}${$('#daily-tbl').innerHTML}</div>`); },
   inv: el => showInvoice(el.dataset.id),
   'print-inv': el => printHtml(invoiceHtml(S.docs.find(d => d.id === el.dataset.id))),
   'print-modal': () => printHtml($('#mb').innerHTML),
   ret: el => returnDialog(el.dataset.id),
-  del: el => deleteDoc(el.dataset.id),
+  del: el => voidDoc(el.dataset.id),
   'new-purchase': purchaseDialog,
   'view-purchase': el => viewPurchase(el.dataset.id),
   'pu-add': () => { draft.lines.push({ pid: '', qty: 1, cost: 0 }); puRender(); },
@@ -1229,7 +1468,7 @@ const ACT = {
   'new-expense': expenseDialog,
   'edit-product': el => productDialog(el.dataset.id),
   'copy-product': el => productDialog(null, el.dataset.id),
-  'del-product': el => ask('حذف الصنف؟', () => { S.products = S.products.filter(p => p.id !== el.dataset.id); save(); closeModal(); render(); }, 'حذف'),
+  'del-product': el => ask('حذف الصنف؟ (مسموح فقط للأصناف التي لم تُستخدم في أي عملية)', () => { audit('حذف صنف غير مستخدم', pname(prod(el.dataset.id))); S.products = S.products.filter(p => p.id !== el.dataset.id); save(); closeModal(); render(); }, 'حذف'),
   'export-products': () => { download('الأصناف.csv', tableToCsv($('#prod-tbl')), 'text/csv'); },
   'edit-party': el => partyDialog(el.dataset.k, el.dataset.id),
   'pay-party': el => partyPayDialog(el.dataset.id),
@@ -1253,7 +1492,7 @@ const ACT = {
     const bs = balanceSheet(today()), net = rd(bs.vatLiab - bs.vatAsset);
     if (!net) return toast('لا يوجد رصيد ضريبة لتسويته', 1);
     const date = val('vp-date') || today();
-    ask(`تسجيل ${net > 0 ? 'سداد' : 'استرداد'} ضريبة بمبلغ ${fmt(Math.abs(net))} ${CUR} من البنك؟`, () => { S.docs.push({ id: uid(), ts: Date.now(), kind: 'vatpay', no: nextNo('vatpay'), date }); save(); render(); toast('تم تسجيل السداد'); });
+    ask(`تسجيل ${net > 0 ? 'سداد' : 'استرداد'} ضريبة بمبلغ ${fmt(Math.abs(net))} ${CUR} من البنك؟`, () => { addDoc({ kind: 'vatpay', date }); save(); render(); toast('تم تسجيل السداد'); });
   },
   'xbrl-dl': () => { const p = period('xbrl'); download(`XBRL_${S.settings.cr || 'company'}_${p.to}.xbrl`, xbrlXml(p.from, p.to), 'application/xml'); toast('تم تنزيل ملف XBRL'); },
   'xbrl-csv': () => download('XBRL-mapping.csv', tableToCsv($('#xbrl-tbl')), 'text/csv'),
@@ -1263,12 +1502,34 @@ const ACT = {
   'new-account': accountDialog,
   'save-settings': () => {
     const vat = val('s-vat');
+    const before = { ...S.settings };
     Object.assign(S.settings, { name: val('s-name'), cr: val('s-cr'), vat, address: val('s-address'), phone: val('s-phone'), footer: val('s-footer'), startDate: val('s-start') || S.settings.startDate, vatRate: num(val('s-rate')), vatOn: val('s-vaton'), lowStock: num(val('s-low')), inclusive: val('s-incl') });
+    const changed = Object.keys(S.settings).filter(k => k !== 'logo' && String(before[k]) !== String(S.settings[k]));
+    if (changed.length) audit('تعديل الإعدادات', changed.join('، '));
     save(); render(); toast('تم حفظ الإعدادات');
   },
-  backup: () => download(`نسخة-احتياطية-${today()}.json`, JSON.stringify(S, null, 1), 'application/json'),
-  wipe: () => ask('سيتم حذف كل البيانات نهائياً ولا يمكن التراجع. هل نزّلت نسخة احتياطية؟', () => { S = defaults(); save(); cart = null; go('home'); toast('تم مسح البيانات'); }, 'نعم، امسح كل شيء'),
-  'ask-yes': () => { const f = askYes; askYes = null; $('#ask').innerHTML = ''; if (f) f(); },
+  backup: backupDialog,
+  'sec-enable': enableDialog,
+  'sec-adduser': () => userDialog(),
+  'sec-reset': el => userDialog(el.dataset.id),
+  'sec-deluser': el => { const u = vault.users.find(x => x.id === el.dataset.id); if (u.role === 'owner' && vault.users.filter(x => x.role === 'owner').length < 2) return toast('لا يمكن حذف المالك الوحيد', 1);
+    ask(`حذف المستخدم ${u.name}؟ ستبقى عملياته السابقة مسجلة باسمه.`, () => { vault.users = vault.users.filter(x => x !== u); saveVault(); audit('حذف مستخدم', u.name); save(); render(); }, 'حذف'); },
+  'sec-recovery': () => ask('سيتوقف مفتاح الاسترداد القديم عن العمل. متابعة؟', async () => { const code = recoveryCode(); vault.recovery = await wrapFor(normCode(code), DEKraw); saveVault(); audit('إنشاء مفتاح استرداد جديد'); save(); showRecovery(code); }),
+  'sec-disable': () => ask('إيقاف الحماية يفك تشفير البيانات ويلغي كلمات المرور والمستخدمين. متأكد؟', async () => {
+    audit('إيقاف الحماية'); save(); await writeQ; vault = null; saveVault(); DEK = null; DEKraw = null; user = null; save(); render(); toast('تم إيقاف الحماية'); }, 'إيقاف الحماية'),
+  'sec-save': () => {
+    const lk = val('sec-lock'), auto = num(val('sec-auto'));
+    if (lk && lk > today()) return toast('لا يمكن إقفال فترة في المستقبل', 1);
+    if (lk !== (S.settings.lockDate || '')) audit('إقفال الفترة', lk ? 'حتى ' + lk : 'إلغاء الإقفال');
+    if (auto !== vault.autoLock) audit('تغيير مدة القفل التلقائي', auto ? auto + ' دقيقة' : 'بدون');
+    S.settings.lockDate = lk; vault.autoLock = auto; saveVault(); save(); render(); toast('تم الحفظ');
+  },
+  lock: lockNow,
+  chpass: () => userDialog(user.id),
+  'lk-mode': el => showLock(el.dataset.m),
+  'audit-csv': () => download('سجل-العمليات.csv', tableToCsv($('#audit-tbl')), 'text/csv'),
+  wipe: () => ask('سيتم حذف كل البيانات نهائياً ولا يمكن التراجع. هل نزّلت نسخة احتياطية؟', () => { S = defaults(); audit('مسح كل البيانات'); save(); cart = null; go('home'); toast('تم مسح البيانات'); }, 'نعم، امسح كل شيء'),
+  'ask-yes': () => { const f = askYes; askYes = null; $('#ask').innerHTML = ''; if (f) Promise.resolve().then(f).catch(onErr); },
   'ask-no': () => { askYes = null; $('#ask').innerHTML = ''; },
 };
 /* فتح نافذة فرعية (صنف/مورد جديد) ثم العودة لنافذة الشراء دون فقدان المدخلات */
@@ -1288,6 +1549,7 @@ const IN = {
     const row = el.closest('tr'); row.querySelector('td.num').textContent = fmt(c.lines[+el.dataset.i].amt);
     const tot = $$('.totals b, .totals .g span:last-child', $('#cart')); tot[0].innerHTML = money(c.base); tot[1].innerHTML = money(c.vat); tot[2].innerHTML = money(c.total) + ' ' + CUR; },
   salesq: el => { tab.salesq = el.value; const pos = el.selectionStart; render(); const n = $('[data-in=salesq]'); n.focus(); n.setSelectionRange(pos, pos); },
+  auditq: el => { tab.auditq = el.value; const pos = el.selectionStart; render(); const n = $('[data-in=auditq]'); n.focus(); n.setSelectionRange(pos, pos); },
   prodq: el => { tab.prodq = el.value; const pos = el.selectionStart; render(); const n = $('[data-in=prodq]'); n.focus(); n.setSelectionRange(pos, pos); },
   pul: el => { draft.lines[+el.dataset.i][el.dataset.f] = el.value; puTotals(); },
   adq: el => { draft.counted[el.dataset.id] = el.value.trim(); const f = $('#adf-' + el.dataset.id), d = el.value.trim() === '' ? 0 : num(el.value) - model().st[el.dataset.id].qty;
@@ -1303,11 +1565,12 @@ const CH = {
   cartparty: el => { cart.partyId = el.value; },
   cartdate: el => { cart.date = el.value; },
   glacc: el => { tab.glacc = el.value; render(); },
+  auditu: el => { tab.auditu = el.value; render(); },
   prodcat: el => { tab.prodcat = el.value; render(); },
   prodstat: el => { tab.prodstat = el.value; render(); },
   prodsort: el => { tab.prodsort = el.value; render(); },
   pphoto: el => readImage(el.files[0], 360, u => { photoDraft = u; $('#p-ph').innerHTML = photoHtml(u); }),
-  logo: el => readImage(el.files[0], 400, u => { S.settings.logo = u; save(); render(); toast('تم حفظ الشعار'); }),
+  logo: el => readImage(el.files[0], 400, u => { S.settings.logo = u; audit('تغيير الشعار'); save(); render(); toast('تم حفظ الشعار'); }),
   jtpl: el => {
     const t = JTPL.find(x => x[0] === el.value); if (!t || !t[2]) return;
     const amt = draft.lines.map(l => num(l.dr) || num(l.cr)).find(Boolean) || '';
@@ -1318,16 +1581,32 @@ const CH = {
   jl: el => { draft.lines[+el.dataset.i].acc = el.value; },
   restore: el => {
     const f = el.files[0]; if (!f) return;
-    f.text().then(t => { const d = JSON.parse(t); if (d.v !== 1 || !Array.isArray(d.docs)) throw new Error(); ask('استبدال البيانات الحالية بالنسخة الاحتياطية؟', () => { S = d; save(); go('home'); toast('تم الاسترجاع'); }, 'استرجاع'); el.value = ''; })
-      .catch(() => toast('الملف غير صالح', 1));
+    if (!allowed('owner')) return toast('ليست لديك صلاحية', 1);
+    f.text().then(t => {
+      const d = JSON.parse(t); el.value = '';
+      if (!d.enc) return applyRestore(d, f.name);
+      modal('نسخة احتياطية مشفّرة', field('rs-p', 'كلمة مرور النسخة', '', 'password'), { saveLabel: 'فتح', onSave: async () => {
+        let plain; try { plain = JSON.parse(td.decode(await aesDec(await kek(pass('rs-p'), unb64(d.salt), d.iter || ITER), d))); } catch (e) { return toast('كلمة المرور غير صحيحة', 1); }
+        closeModal(); applyRestore(plain, f.name);
+      } });
+    }).catch(() => toast('الملف غير صالح', 1));
   }
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el) return; const f = ACT[el.dataset.act]; if (f) { if (el.tagName !== 'A' || !el.getAttribute('href')) e.preventDefault(); f(el, e); } });
-document.addEventListener('input', e => { const el = e.target.closest('[data-in]'); if (el && IN[el.dataset.in]) IN[el.dataset.in](el, e); });
-document.addEventListener('change', e => { const el = e.target.closest('[data-ch]'); if (el && CH[el.dataset.ch]) CH[el.dataset.ch](el, e); });
+function onErr(err) { if (err && err.user) toast(err.message, 1); else { console.error(err); toast('حدث خطأ غير متوقع: ' + (err && err.message || err), 1); } }
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return; const name = el.dataset.act, f = ACT[name]; if (!f) return;
+  if (el.tagName !== 'A' || el.getAttribute('href') === '#' || !el.getAttribute('href')) e.preventDefault();
+  if (!S && !['lk-mode'].includes(name)) return;
+  if (ACT_PERM[name] && !allowed(ACT_PERM[name])) return toast('ليست لديك صلاحية لهذه العملية', 1);
+  try { const r = f(el, e); if (r && r.catch) r.catch(onErr); } catch (err) { onErr(err); }
+});
+document.addEventListener('submit', e => { const fm = e.target.closest('[data-form]'); if (!fm) return; e.preventDefault(); (fm.dataset.form === 'login' ? doLogin() : doRecover()).catch(onErr); });
+document.addEventListener('input', e => { const el = e.target.closest('[data-in]'); if (S && el && IN[el.dataset.in]) IN[el.dataset.in](el, e); });
+document.addEventListener('change', e => { const el = e.target.closest('[data-ch]'); if (S && el && CH[el.dataset.ch]) { try { CH[el.dataset.ch](el, e); } catch (err) { onErr(err); } } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#ask').innerHTML) { ACT['ask-no'](); return; }
   if (e.key === 'Escape' && $('#modal').innerHTML) { ACT.mclose(); return; }
+  if (!S) return;
   if (e.key === 'Enter' && e.target.id === 'pos-q') {
     const q = e.target.value.trim(); const p = S.products.find(x => x.sku && x.sku.toLowerCase() === q.toLowerCase());
     const list = S.products.filter(x => (x.name + ' ' + x.sku).toLowerCase().includes(q.toLowerCase()));
@@ -1335,13 +1614,19 @@ document.addEventListener('keydown', e => {
     if (hit) { cart.q = ''; render(); addToCart(hit.id); $('#pos-q').focus(); } else toast('لم يُعثر على صنف بهذا الرمز', 1);
   }
 });
-window.addEventListener('hashchange', () => { const r = location.hash.slice(1); if (r !== route && V[r]) { route = r; closeModal(); render(); } });
+window.addEventListener('hashchange', () => { const r = location.hash.slice(1); if (S && r !== route && V[r]) { if (!canView(r)) { toast('ليست لديك صلاحية', 1); location.hash = route; return; } route = r; closeModal(); render(); } });
 
 function render() {
-  const hideVat = !vatOn() && !S.docs.some(d => num(d.rate) > 0 && (d.hasVat || d.vatable || ['sale', 'return'].includes(d.kind)) || d.kind === 'vatpay');
-  $('#nav').innerHTML = VIEWS.filter(v => !(hideVat && v[0] === 'vat')).map(v => v === '-' ? '<div class="sep"></div>' : `<a href="#${v[0]}" class="${route === v[0] ? 'on' : ''}">${v[2]} ${v[1]}</a>`).join('');
+  if (!S) return;
+  if (!canView(route)) route = firstView();
+  const hideVat = !vatOn() && !live().some(d => num(d.rate) > 0 && (d.hasVat || d.vatable || ['sale', 'return'].includes(d.kind)) || d.kind === 'vatpay');
+  $('#nav').innerHTML = VIEWS.filter(v => v === '-' || (canView(v[0]) && !(hideVat && v[0] === 'vat'))).map(v => v === '-' ? '<div class="sep"></div>' : `<a href="#${v[0]}" class="${route === v[0] ? 'on' : ''}">${v[2]} ${v[1]}</a>`).join('').replace(/(<div class="sep"><\/div>)+$/, '').replace(/(<div class="sep"><\/div>){2,}/g, '<div class="sep"></div>')
+    + (vault && user ? `<div class="who"><div>👤 <b>${esc(user.name)}</b> · ${ROLES[user.role]}</div><a href="#" data-act="chpass">تغيير كلمة المرور</a><button class="btn s" data-act="lock">🔒 قفل</button></div>` : '');
   $('#main').innerHTML = V[route]();
   if (AFTER[route]) AFTER[route]();
 }
 route = V[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
-render();
+if (!window.crypto || !crypto.subtle) document.body.insertAdjacentHTML('afterbegin', '<div class="note bad" style="margin:8px">هذا المتصفح لا يدعم التشفير. افتح البرنامج في Chrome أو Edge أو Safari حديث.</div>');
+if (vault) showLock();
+else if (!S) { $('.app').style.display = 'none'; $('#lock').hidden = false; $('#lock').innerHTML = '<div class="lockbox"><h2>البيانات مشفّرة ومفتاحها مفقود</h2><p>استرجع نسخة احتياطية، أو تواصل مع الدعم. لم يُحذف شيء.</p></div>'; }
+else render();
