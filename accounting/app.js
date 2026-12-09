@@ -12,6 +12,7 @@ const DEC = 3, CUR = 'د.ك', CUR_NAME = 'الدينار الكويتي', CUR_IS
 const rd = n => { n = +n || 0; return Math.sign(n) * Math.round((Math.abs(n) + 1e-9) * F) / F; };
 const fmt = n => rd(n).toLocaleString('en-US', { minimumFractionDigits: DEC, maximumFractionDigits: DEC });
 const money = n => `<span dir="ltr">${fmt(n)}</span>`;
+const safeImg = u => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u || '') ? u : '';
 const qfmt = n => (+n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const today = () => new Date().toLocaleDateString('en-CA');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -65,6 +66,7 @@ const ACCOUNTS = [
   ['6206', 'إهلاك الأثاث والتجهيزات', 'X', 'admin'],
   ['6207', 'اشتراكات التأمينات الاجتماعية', 'X', 'admin'],
   ['6208', 'مكافأة نهاية الخدمة', 'X', 'admin'],
+  ['6209', 'عجز وتلف المخزون', 'X', 'admin'],
   ['6299', 'مصروفات أخرى', 'X', 'admin'],
   ['7101', 'الزكاة والاستقطاعات على الأرباح', 'X', 'zakat']
 ];
@@ -72,7 +74,7 @@ const PAY = { cash: 'نقداً', card: 'كي نت', bank: 'تحويل بنكي'
 const KIND = {
   sale: ['فاتورة مبيعات', 'INV'], return: ['مرتجع مبيعات', 'RET'], purchase: ['فاتورة مشتريات', 'PUR'], expense: ['مصروف', 'EXP'],
   receipt: ['سند قبض', 'RCV'], payment: ['سند صرف', 'PAY'], capital: ['إيداع رأس مال', 'CAP'], transfer: ['تحويل نقدية', 'TRF'],
-  vatpay: ['تسوية ضريبة القيمة المضافة', 'VAT'], journal: ['قيد يدوي', 'JV']
+  vatpay: ['تسوية ضريبة القيمة المضافة', 'VAT'], adjust: ['تسوية مخزون', 'ADJ'], journal: ['قيد يدوي', 'JV']
 };
 const CATS = ['نسائي', 'رجالي', 'أطفال', 'عبايات', 'أحذية', 'حقائب', 'إكسسوارات', 'أخرى'];
 
@@ -229,6 +231,12 @@ function build() {
       const out = -(running['2201'] || 0), inp = running['1401'] || 0, net = rd(out - inp);
       post(d.id, d.date, title, [{ acc: '2201', dr: out }, { acc: '1401', cr: inp }, net >= 0 ? { acc: '1102', cr: net } : { acc: '1102', dr: -net }]);
       info[d.id] = { out, inp, total: net };
+    } else if (d.kind === 'adjust') {
+      let v = 0;
+      const lines = d.lines.map(l => { const s = st[l.pid], q = num(l.diff), amt = rd(q * (s ? s.avg : 0)); if (s) s.qty += q; v += amt; return { ...l, amt }; });
+      v = rd(v);
+      post(d.id, d.date, title + (d.reason ? ' - ' + d.reason : ''), v < 0 ? [{ acc: '6209', dr: -v }, { acc: '1301', cr: -v }] : [{ acc: '1301', dr: v }, { acc: '6209', cr: v }]);
+      info[d.id] = { lines, total: v };
     } else if (d.kind === 'journal') {
       post(d.id, d.date, title + (d.note ? ' - ' + d.note : ''), d.lines.map(l => ({ acc: l.acc, dr: num(l.dr), cr: num(l.cr) })));
       info[d.id] = { total: rd(d.lines.reduce((s, l) => s + num(l.dr), 0)) };
@@ -281,7 +289,7 @@ function balanceSheet(asOf) {
 /* ---------- واجهة: أدوات عامة ---------- */
 let route = 'home', tab = {}, cart = null, draft = null, modalSave = null;
 const VIEWS = [
-  ['home', 'الرئيسية', '🏠'], ['pos', 'بيع جديد', '🛍️'], ['sales', 'الفواتير والمرتجعات', '🧾'], ['purchases', 'المشتريات', '📦'],
+  ['home', 'الرئيسية', '🏠'], ['daily', 'ملخص المبيعات والأرباح', '📈'], ['pos', 'بيع جديد', '🛍️'], ['sales', 'الفواتير والمرتجعات', '🧾'], ['purchases', 'المشتريات', '📦'],
   ['expenses', 'المصروفات', '💸'], ['products', 'الأصناف والمخزون', '👗'], ['parties', 'العملاء والموردون', '👥'], ['cash', 'الصندوق والبنك', '🏦'],
   '-', ['reports', 'التقارير المالية', '📊'], ['vat', 'ضريبة القيمة المضافة', '🧮'], ['xbrl', 'تصدير XBRL', '🏛️'],
   '-', ['journal', 'القيود ودليل الحسابات', '📒'], ['settings', 'الإعدادات والنسخ الاحتياطي', '⚙️']
@@ -317,6 +325,7 @@ function periodPicker(key, from, to) {
     <div><label>من</label><input type="date" id="${key}-from" value="${from}" data-ch="period" data-k="${key}"></div>
     <div><label>إلى</label><input type="date" id="${key}-to" value="${to}" data-ch="period" data-k="${key}"></div>
     <div style="align-self:flex-end" class="row">
+      ${key === 'daily' ? `<button class="btn s" data-act="qp" data-k="${key}" data-p="today">اليوم</button><button class="btn s" data-act="qp" data-k="${key}" data-p="yesterday">أمس</button><button class="btn s" data-act="qp" data-k="${key}" data-p="week">هذا الأسبوع</button>` : ''}
       <button class="btn s" data-act="qp" data-k="${key}" data-p="month">هذا الشهر</button>
       <button class="btn s" data-act="qp" data-k="${key}" data-p="last">الشهر الماضي</button>
       <button class="btn s" data-act="qp" data-k="${key}" data-p="quarter">هذا الربع</button>
@@ -325,7 +334,7 @@ function periodPicker(key, from, to) {
 }
 const periods = {};
 function period(key) {
-  if (!periods[key]) periods[key] = { from: fyStart(), to: today() };
+  if (!periods[key]) periods[key] = { from: key === 'daily' ? [monthStart(today()), fyStart()].sort().pop() : fyStart(), to: today() };
   return periods[key];
 }
 function fyStart() { const s = S.settings.startDate || today(); const t = today(); let y = +t.slice(0, 4); const md = s.slice(5); if (t.slice(5) < md) y--; const c = y + '-' + md; return c < s ? s : c; }
@@ -353,7 +362,7 @@ V.home = () => {
     <button class="btn p" data-act="go" data-r="pos"><b>🛍️ بيع جديد</b><span>نقداً، كي نت، تحويل أو آجل</span></button>
     <button class="btn" data-act="new-purchase"><b>📦 شراء بضاعة</b><span>من مورد، يُضاف للمخزون</span></button>
     <button class="btn" data-act="new-expense"><b>💸 تسجيل مصروف</b><span>إيجار، رواتب، كهرباء...</span></button>
-    <button class="btn" data-act="go" data-r="reports"><b>📊 الأرباح والقوائم</b><span>دخل، ميزانية، XBRL</span></button>
+    <button class="btn" data-act="go" data-r="daily"><b>📈 المبيعات والأرباح</b><span>يومي، أسبوعي، شهري مع رسم بياني</span></button>
   </div>
   <div class="grid g4" style="margin-bottom:16px">
     <div class="kpi"><div class="l">مبيعات اليوم (${CUR})</div><div class="v">${fmt(sumSales(t, t))}</div><div class="n">${cnt} فاتورة</div></div>
@@ -373,6 +382,109 @@ V.home = () => {
   </div>`;
 };
 
+/* --- ملخص المبيعات والأرباح (يومي / أسبوعي / شهري) --- */
+function salesStats(from, to) {
+  const m = model(), days = {}, day = d => days[d] || (days[d] = { n: 0, sales: 0, cost: 0, exp: 0, oth: 0 });
+  for (const e of m.entries) {
+    if (e.date < from || e.date > to) continue;
+    for (const l of e.lines) {
+      const a = acc(l.acc); if (!a) continue; const raw = l.dr - l.cr;
+      if (a.grp === 'sales' || a.grp === 'returns') day(e.date).sales -= raw;
+      else if (a.grp === 'cogs') day(e.date).cost += raw;
+      else if (a.grp === 'dist' || a.grp === 'admin' || a.grp === 'zakat') day(e.date).exp += raw;
+      else if (a.grp === 'othinc') day(e.date).oth -= raw;
+    }
+  }
+  const pay = {}, cat = {}, item = {};
+  S.docs.filter(d => (d.kind === 'sale' || d.kind === 'return') && d.date >= from && d.date <= to).forEach(d => {
+    const sg = d.kind === 'sale' ? 1 : -1, c = m.info[d.id];
+    if (d.kind === 'sale') day(d.date).n++;
+    pay[d.pay] = (pay[d.pay] || 0) + sg * c.total;
+    c.lines.forEach(l => {
+      const k = prod(l.pid)?.category || 'أخرى'; cat[k] = (cat[k] || 0) + sg * l.base;
+      const it = item[l.pid] || (item[l.pid] = { q: 0, v: 0, p: 0 }); it.q += sg * num(l.qty); it.v += sg * l.base; it.p += sg * (l.base - l.cost);
+    });
+  });
+  const T = { n: 0, sales: 0, cost: 0, exp: 0, oth: 0 };
+  Object.values(days).forEach(d => { for (const k in T) T[k] += d[k]; });
+  T.gross = rd(T.sales - T.cost); T.net = rd(T.gross - T.exp + T.oth);
+  return { days, T, pay, cat, item };
+}
+function buckets(from, to, days) {
+  const out = [], monthly = (new Date(to) - new Date(from)) / 864e5 > 62;
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const key = monthly ? d.slice(0, 7) : d, x = days[d] || { n: 0, sales: 0, cost: 0 };
+    let b = out[out.length - 1];
+    if (!b || b.key !== key) out.push(b = { key, label: monthly ? d.slice(5, 7) + '/' + d.slice(2, 4) : d.slice(8, 10), n: 0, sales: 0, profit: 0 });
+    b.n += x.n; b.sales += x.sales; b.profit += x.sales - x.cost;
+  }
+  return { monthly, data: out };
+}
+const barRows = (obj, label = k => k) => { const e = Object.entries(obj).filter(([, v]) => rd(v)).sort((a, b) => b[1] - a[1]), mx = Math.max(...e.map(x => Math.abs(x[1])), 0);
+  return e.map(([k, v]) => `<div style="margin-bottom:10px"><div class="row"><span>${esc(label(k))}</span><span class="sp"></span>${money(v)}</div><div class="bar"><i style="width:${mx ? Math.max(0, v) / mx * 100 : 0}%"></i></div></div>`).join('') || '<div class="empty">لا بيانات</div>'; };
+let chartData = null, chartRO = null;
+V.daily = () => {
+  const p = period('daily'), { days, T, pay, cat, item } = salesStats(p.from, p.to), bk = buckets(p.from, p.to, days), m = model();
+  chartData = bk;
+  const inv = S.products.reduce((a, x) => ({ q: a.q + Math.max(m.st[x.id].qty, 0), v: a.v + m.st[x.id].value }), { q: 0, v: 0 });
+  const top = Object.entries(item).sort((a, b) => b[1].p - a[1].p).slice(0, 6);
+  const rows = Object.keys(days).sort().reverse().map(d => { const x = days[d], g = x.sales - x.cost; return `<tr><td>${dd(d)}</td><td class="num">${x.n}</td><td class="num">${fmt(x.sales)}</td><td class="num">${fmt(x.cost)}</td><td class="num">${fmt(g)}</td><td class="num">${fmt(x.exp)}</td><td class="num"><b style="color:${g - x.exp + x.oth < 0 ? 'var(--bad)' : 'inherit'}">${fmt(g - x.exp + x.oth)}</b></td></tr>`; });
+  return `<h1>ملخص المبيعات والأرباح</h1><p class="sub">كم بعت، وكم كلّفتك البضاعة، وكم صرفت، وكم ربحت، لأي يوم أو فترة</p>
+  ${periodPicker('daily', p.from, p.to)}
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="kpi"><div class="l">صافي المبيعات</div><div class="v">${fmt(T.sales)}</div><div class="n">${T.n} فاتورة · متوسط الفاتورة ${fmt(T.n ? T.sales / T.n : 0)}</div></div>
+    <div class="kpi"><div class="l">تكلفة البضاعة المباعة</div><div class="v">${fmt(T.cost)}</div><div class="n">مجمل الربح ${fmt(T.gross)} (${T.sales ? Math.round(T.gross / T.sales * 100) : 0}%)</div></div>
+    <div class="kpi"><div class="l">المصروفات</div><div class="v">${fmt(T.exp)}</div><div class="n">إيجار، رواتب، تسويق، وغيرها</div></div>
+    <div class="kpi"><div class="l">صافي الربح</div><div class="v" style="color:${T.net < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmt(T.net)}</div><div class="n">المخزون الحالي: ${qfmt(inv.q)} قطعة بقيمة ${fmt(inv.v)}</div></div>
+  </div>
+  <div class="card"><div class="row"><h2 style="margin:0">${bk.monthly ? 'المبيعات الشهرية' : 'المبيعات اليومية'} (${CUR})</h2><span class="sp"></span><span class="muted" style="font-size:13px">مرّر على العمود لرؤية التفاصيل</span></div>
+    <div class="fig" id="chart" role="img" aria-label="رسم بياني للمبيعات"></div></div>
+  <div class="grid g3">
+    <div class="card"><h2>حسب طريقة الدفع</h2>${barRows(pay, k => PAY[k] || k)}</div>
+    <div class="card"><h2>حسب الفئة</h2>${barRows(cat)}</div>
+    <div class="card"><h2>الأكثر ربحاً</h2>${top.length ? `<table>${top.map(([pid, x]) => `<tr><td>${esc(pname(prod(pid)))}<div class="muted" style="font-size:12px">${qfmt(x.q)} قطعة</div></td><td class="num">${fmt(x.p)}</td></tr>`).join('')}</table>` : '<div class="empty">لا مبيعات</div>'}</div>
+  </div>
+  <div class="row" style="margin-bottom:10px"><h2 style="margin:0">سجل المبيعات اليومي</h2><span class="sp"></span><button class="btn" data-act="daily-csv">⬇️ Excel (CSV)</button><button class="btn" data-act="daily-print">🖨️ طباعة / PDF</button></div>
+  <div class="tbl" id="daily-tbl"><table><tr><th>اليوم</th><th class="num">الفواتير</th><th class="num">صافي المبيعات</th><th class="num">التكلفة</th><th class="num">مجمل الربح</th><th class="num">المصروفات</th><th class="num">صافي الربح</th></tr>
+  ${rows.join('') || '<tr><td colspan="7" class="empty">لا حركات في هذه الفترة</td></tr>'}
+  ${rows.length ? `<tr class="grand"><td>الإجمالي</td><td class="num">${T.n}</td><td class="num">${fmt(T.sales)}</td><td class="num">${fmt(T.cost)}</td><td class="num">${fmt(T.gross)}</td><td class="num">${fmt(T.exp)}</td><td class="num">${fmt(T.net)}</td></tr>` : ''}</table></div>`;
+};
+/* رسم الأعمدة: عمود واحد لكل يوم/شهر، بلون واحد، مع تلميح عند التمرير */
+function drawChart() {
+  const el = $('#chart'); if (!el || !chartData) return;
+  const draw = () => {
+    const data = chartData.data, W = el.clientWidth, H = el.clientHeight; if (!W) return;
+    const padL = 54, padR = 8, padT = 12, padB = 26, iw = W - padL - padR, ih = H - padT - padB;
+    const mx = Math.max(...data.map(d => d.sales), 0), mn = Math.min(...data.map(d => d.sales), 0);
+    const step = niceStep((mx - mn) / 4 || 1), top = Math.ceil(mx / step) * step || step, bot = Math.floor(mn / step) * step;
+    const y = v => padT + (top - v) / (top - bot) * ih, band = iw / data.length, bw = Math.max(2, Math.min(36, band - 2));
+    const every = Math.ceil(data.length / Math.max(1, Math.floor(iw / 34)));
+    let g = '';
+    for (let v = bot; v <= top + 1e-9; v += step) g += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? '#cdbfc4' : '#eee6e3'}"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#7a6d72">${v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'k' : v.toLocaleString('en-US')}</text>`;
+    const bars = data.map((d, i) => {
+      const x = padL + i * band + (band - bw) / 2, y0 = y(0), y1 = y(d.sales), h = Math.abs(y0 - y1), r = Math.min(4, bw / 2, h), up = d.sales >= 0, t = Math.min(y0, y1);
+      const path = !h ? '' : up ? `M${x},${y0}V${t + r}Q${x},${t} ${x + r},${t}H${x + bw - r}Q${x + bw},${t} ${x + bw},${t + r}V${y0}Z` : `M${x},${y0}V${y1 - r}Q${x},${y1} ${x + r},${y1}H${x + bw - r}Q${x + bw},${y1} ${x + bw},${y1 - r}V${y0}Z`;
+      const lbl = i % every === 0 ? `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#7a6d72">${d.label}</text>` : '';
+      return `<g class="bk" data-i="${i}"><rect x="${padL + i * band}" y="${padT}" width="${band}" height="${ih}" fill="transparent"/><path d="${path}" fill="var(--accent)"/>${lbl}</g>`;
+    }).join('');
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" dir="ltr">${g}${bars}</svg><div class="tip" hidden></div>`;
+  };
+  if (chartRO) chartRO.disconnect();
+  chartRO = new ResizeObserver(draw); chartRO.observe(el); draw();
+  el.onmousemove = e => {
+    const g = e.target.closest('.bk'), tip = $('.tip', el); if (!tip) return;
+    $$('.bk path', el).forEach(p => p.style.opacity = g ? '.45' : '1');
+    if (!g) { tip.hidden = true; return; }
+    $('path', g).style.opacity = '1';
+    const d = chartData.data[+g.dataset.i], r = el.getBoundingClientRect();
+    tip.innerHTML = `<b>${esc(chartData.monthly ? d.key : d.key)}</b><br>المبيعات: ${fmt(d.sales)}<br>مجمل الربح: ${fmt(d.profit)}<br>الفواتير: ${d.n}`;
+    tip.hidden = false; tip.style.left = Math.min(Math.max(e.clientX - r.left + 12, 0), r.width - tip.offsetWidth) + 'px'; tip.style.top = Math.max(e.clientY - r.top - tip.offsetHeight - 8, 0) + 'px';
+  };
+  el.onmouseleave = () => { const tip = $('.tip', el); if (tip) tip.hidden = true; $$('.bk path', el).forEach(p => p.style.opacity = '1'); };
+}
+function niceStep(x) { const p = 10 ** Math.floor(Math.log10(x)), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+const AFTER = { daily: drawChart };
+
 /* --- نقطة البيع --- */
 function newCart() { return { lines: [], pay: 'cash', partyId: '', date: today(), note: '', q: '', cat: '' }; }
 V.pos = () => {
@@ -382,9 +494,9 @@ V.pos = () => {
   const cats = [...new Set(S.products.map(p => p.category).filter(Boolean))];
   return `<h1>بيع جديد</h1><p class="sub">اضغط على الصنف لإضافته، أو امسح الباركود / اكتب رمز الصنف واضغط Enter</p>
   <div class="pos"><div class="card">
-    <div class="row" style="margin-bottom:10px"><input id="pos-q" placeholder="🔎 ابحث بالاسم أو الرمز أو اللون..." value="${esc(cart.q)}" data-in="posq" style="flex:1" autocomplete="off"></div>
+    <div class="row" style="margin-bottom:10px"><input id="pos-q" placeholder="🔎 ابحث بالاسم أو الرمز أو اللون..." value="${esc(cart.q)}" data-in="posq" style="flex:1" autocomplete="off"><button class="btn" data-act="scan" title="مسح الباركود بالكاميرا">📷 مسح</button></div>
     <div class="tabs"><a class="${!cart.cat ? 'on' : ''}" data-act="poscat" data-c="">الكل</a>${cats.map(c => `<a class="${cart.cat === c ? 'on' : ''}" data-act="poscat" data-c="${esc(c)}">${esc(c)}</a>`).join('')}</div>
-    <div class="prods">${list.map(p => { const s = m.st[p.id]; return `<button class="prod ${s.qty <= 0 ? 'out' : ''}" data-act="add" data-id="${p.id}"><b>${esc(p.name)}</b><div class="m">${esc([p.size, p.color].filter(Boolean).join(' · ') || p.category || '')}</div><div class="m">متوفر: ${qfmt(s.qty)}</div><div class="pr">${fmt(p.price)}</div></button>`; }).join('') || `<div class="empty">لا أصناف. <a href="#products">أضف أصنافاً</a></div>`}</div>
+    <div class="prods">${list.map(p => { const s = m.st[p.id]; return `<button class="prod ${s.qty <= 0 ? 'out' : ''}" data-act="add" data-id="${p.id}">${safeImg(p.photo) ? `<img src="${safeImg(p.photo)}" alt="">` : ''}<b>${esc(p.name)}</b><div class="m">${esc([p.size, p.color].filter(Boolean).join(' · ') || p.category || '')}</div><div class="m">متوفر: ${qfmt(s.qty)}</div><div class="pr">${fmt(p.price)}</div></button>`; }).join('') || `<div class="empty">لا أصناف. <a href="#products">أضف أصنافاً</a></div>`}</div>
   </div>
   <div class="card" id="cart">${cartHtml()}</div></div>`;
 };
@@ -404,7 +516,7 @@ function cartHtml() {
   </div>
   <label>طريقة الدفع</label>
   <div class="paybtns" style="margin-bottom:10px">${Object.entries(PAY).map(([k, v]) => `<button class="btn ${cart.pay === k ? 'on' : ''}" data-act="pay" data-p="${k}">${v}</button>`).join('')}</div>
-  <div class="grid g2"><div class="f"><label>العميل ${cart.pay === 'credit' ? '(مطلوب للآجل)' : '(اختياري)'}</label><select data-ch="cartparty">${partyOptions('customer', cart.partyId, 'عميل نقدي')}</select></div>
+  <div class="grid g2"><div class="f"><label>العميل ${cart.pay === 'credit' ? '(مطلوب للآجل)' : '(اختياري)'}</label><div class="row" style="flex-wrap:nowrap"><select data-ch="cartparty">${partyOptions('customer', cart.partyId, 'عميل نقدي')}</select><button class="btn s" data-act="pos-cust" title="عميل جديد">+</button></div></div>
   <div class="f"><label>التاريخ</label><input type="date" value="${cart.date}" data-ch="cartdate"></div></div>
   <div class="row"><button class="btn p big" data-act="checkout" style="flex:1">💾 حفظ الفاتورة وطباعتها</button><button class="btn" data-act="clearcart">تفريغ</button></div>
   ${vatOn() ? `<p class="muted" style="font-size:12px;margin:8px 0 0">${S.settings.inclusive ? 'أسعار البيع شاملة للضريبة' : 'أسعار البيع غير شاملة للضريبة'}، يمكن تغيير ذلك من الإعدادات.</p>` : ''}`;
@@ -414,6 +526,21 @@ function addToCart(pid) {
   const ex = cart.lines.find(l => l.pid === pid && !num(l.disc));
   if (ex) ex.qty = num(ex.qty) + 1; else cart.lines.push({ pid, qty: 1, price: num(p.price), disc: 0 });
   $('#cart').innerHTML = cartHtml();
+}
+async function scanDialog() {
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) return toast('المسح بالكاميرا غير مدعوم في هذا المتصفح. استخدم قارئ باركود (USB أو بلوتوث) أو اكتب الرمز واضغط Enter', 1);
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); } catch (e) { return toast('لم يُسمح باستخدام الكاميرا', 1); }
+  let alive = true; const stop = () => { alive = false; stream.getTracks().forEach(t => t.stop()); };
+  modal('مسح الباركود', `<video id="scan-v" playsinline muted style="width:100%;border-radius:10px;background:#000"></video><p class="muted">وجّه الكاميرا نحو باركود القطعة</p>`);
+  ACT.mclose = () => { stop(); ACT.mclose = closeModal; closeModal(); };
+  const v = $('#scan-v'); v.srcObject = stream; try { await v.play(); } catch (e) { /* يبدأ لاحقاً */ }
+  const det = new BarcodeDetector();
+  const tick = async () => {
+    if (!alive) return; if (!document.body.contains(v)) return stop();
+    try { const r = await det.detect(v); if (r.length) { const code = r[0].rawValue; ACT.mclose(); const p = S.products.find(x => x.sku && x.sku.toLowerCase() === code.toLowerCase()); if (p) addToCart(p.id); else toast('لا يوجد صنف بالرمز ' + code, 1); return; } } catch (e) { /* إطار غير جاهز */ }
+    setTimeout(tick, 150);
+  };
+  tick();
 }
 function checkout() {
   if (!cart.lines.length) return toast('السلة فارغة', 1);
@@ -428,6 +555,7 @@ function checkout() {
 function invoiceHtml(d) {
   const s = S.settings, c = model().info[d.id], p = party(d.partyId), isRet = d.kind === 'return', tx = num(d.rate) > 0;
   return `<div class="inv">
+    ${safeImg(s.logo) ? `<div class="c"><img src="${safeImg(s.logo)}" alt="" style="max-height:72px;max-width:180px"></div>` : ''}
     <h2>${esc(s.name || 'اسم المتجر')}</h2>
     <div class="c">${esc(s.address)}${s.phone ? ' · ' + esc(s.phone) : ''}</div>
     <div class="c">${s.cr ? 'سجل تجاري: ' + esc(s.cr) : ''}${tx && s.vat ? ' · الرقم الضريبي: ' + esc(s.vat) : ''}</div>
@@ -563,25 +691,44 @@ function expenseDialog() {
 /* --- الأصناف --- */
 V.products = () => {
   const m = model(), q = (tab.prodq || '').toLowerCase();
-  const list = S.products.filter(p => !q || (p.name + ' ' + p.sku + ' ' + p.category + ' ' + p.color + ' ' + p.size).toLowerCase().includes(q));
+  const low = num(S.settings.lowStock), stt = tab.prodstat || 'all', cat = tab.prodcat || '', sort = tab.prodsort || 'name';
+  const list = S.products.filter(p => {
+    const qn = m.st[p.id].qty;
+    return (!q || (p.name + ' ' + p.sku + ' ' + p.category + ' ' + p.color + ' ' + p.size).toLowerCase().includes(q)) && (!cat || p.category === cat)
+      && (stt === 'all' || (stt === 'out' && qn <= 0) || (stt === 'low' && qn > 0 && qn <= low) || (stt === 'in' && qn > low));
+  });
+  const sorters = { name: (a, b) => a.name.localeCompare(b.name, 'ar') || (a.size || '').localeCompare(b.size || ''), qty: (a, b) => m.st[a.id].qty - m.st[b.id].qty, sold: (a, b) => m.st[b.id].sold - m.st[a.id].sold, value: (a, b) => m.st[b.id].value - m.st[a.id].value, cat: (a, b) => (a.category || '').localeCompare(b.category || '', 'ar') || a.name.localeCompare(b.name, 'ar'), new: () => 0 };
+  list.sort(sorters[sort] || sorters.name); if (sort === 'new') list.reverse();
+  const cats = [...new Set(S.products.map(p => p.category).filter(Boolean))];
+  const adjs = S.docs.filter(d => d.kind === 'adjust').sort(docOrder).reverse().slice(0, 10);
   const tv = S.products.reduce((s, p) => s + m.st[p.id].value, 0), tq = S.products.reduce((s, p) => s + Math.max(m.st[p.id].qty, 0), 0);
   const rv = S.products.reduce((s, p) => s + Math.max(m.st[p.id].qty, 0) * num(p.price), 0);
   return `<div class="row"><div><h1>الأصناف والمخزون</h1><p class="sub">كل مقاس أو لون له سعر أو مخزون مختلف يُسجّل صنفاً مستقلاً</p></div><span class="sp"></span>
-    <button class="btn" data-act="export-products">⬇️ Excel</button><button class="btn p" data-act="edit-product">+ صنف جديد</button></div>
+    <button class="btn" data-act="export-products">⬇️ Excel</button><button class="btn" data-act="adjust">📋 جرد وتسوية</button><button class="btn p" data-act="edit-product">+ صنف جديد</button></div>
   <div class="grid g3" style="margin-bottom:14px"><div class="kpi"><div class="l">عدد القطع بالمخزون</div><div class="v">${qfmt(tq)}</div></div>
   <div class="kpi"><div class="l">قيمة المخزون بالتكلفة</div><div class="v">${fmt(tv)}</div></div><div class="kpi"><div class="l">قيمة المخزون بسعر البيع</div><div class="v">${fmt(rv)}</div></div></div>
-  <input placeholder="🔎 بحث" value="${esc(tab.prodq || '')}" data-in="prodq" style="max-width:300px;margin-bottom:10px">
-  <div class="tbl"><table id="prod-tbl"><tr><th>الرمز</th><th>الصنف</th><th>الفئة</th><th>المقاس</th><th>اللون</th><th class="num">التكلفة</th><th class="num">سعر البيع</th><th class="num">الهامش</th><th class="num">الكمية</th><th class="num">القيمة</th><th></th></tr>
+  <div class="row" style="margin-bottom:10px"><input placeholder="🔎 بحث" value="${esc(tab.prodq || '')}" data-in="prodq" style="max-width:260px">
+    <select data-ch="prodcat" style="max-width:170px">${opt('', 'كل الفئات', cat)}${cats.map(c => opt(c, c, cat)).join('')}</select>
+    <select data-ch="prodstat" style="max-width:170px">${[['all', 'كل الحالات'], ['in', 'متوفر'], ['low', 'قارب على النفاد'], ['out', 'نفد']].map(([k, l]) => opt(k, l, stt)).join('')}</select>
+    <select data-ch="prodsort" style="max-width:190px">${[['name', 'ترتيب: الاسم'], ['cat', 'ترتيب: الفئة'], ['qty', 'ترتيب: الأقل كمية'], ['sold', 'ترتيب: الأكثر مبيعاً'], ['value', 'ترتيب: الأعلى قيمة'], ['new', 'ترتيب: الأحدث']].map(([k, l]) => opt(k, l, sort)).join('')}</select>
+    <span class="muted">${list.length} صنف</span></div>
+  <div class="tbl"><table id="prod-tbl"><tr><th></th><th>الرمز</th><th>الصنف</th><th>الفئة</th><th>المقاس</th><th>اللون</th><th class="num">التكلفة</th><th class="num">سعر البيع</th><th class="num">الهامش</th><th class="num">الكمية</th><th class="num">القيمة</th><th></th></tr>
   ${list.map(p => { const s = m.st[p.id], cost = s.avg || num(p.openCost), net = S.settings.inclusive ? num(p.price) / (1 + curRate() / 100) : num(p.price);
-    return `<tr><td>${esc(p.sku)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.category)}</td><td>${esc(p.size)}</td><td>${esc(p.color)}</td><td class="num">${fmt(cost)}</td><td class="num">${fmt(p.price)}</td>
+    return `<tr><td>${safeImg(p.photo) ? `<img class="th" src="${safeImg(p.photo)}" alt="">` : '<span class="th"></span>'}</td><td>${esc(p.sku)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.category)}</td><td>${esc(p.size)}</td><td>${esc(p.color)}</td><td class="num">${fmt(cost)}</td><td class="num">${fmt(p.price)}</td>
     <td class="num">${net ? Math.round((net - cost) / net * 100) : 0}%</td><td class="num">${s.qty <= num(S.settings.lowStock) ? `<span class="pill ${s.qty <= 0 ? 'bad' : 'warn'}">${qfmt(s.qty)}</span>` : qfmt(s.qty)}</td><td class="num">${fmt(s.value)}</td>
-    <td class="row" style="flex-wrap:nowrap"><button class="btn s" data-act="edit-product" data-id="${p.id}">تعديل</button><button class="btn s" data-act="copy-product" data-id="${p.id}" title="نسخ لمقاس أو لون آخر">نسخ</button></td></tr>`; }).join('') || '<tr><td colspan="11" class="empty">لا أصناف بعد</td></tr>'}</table></div>`;
+    <td class="row" style="flex-wrap:nowrap"><button class="btn s" data-act="edit-product" data-id="${p.id}">تعديل</button><button class="btn s" data-act="copy-product" data-id="${p.id}" title="نسخ لمقاس أو لون آخر">نسخ</button><button class="btn s" data-act="adjust" data-id="${p.id}" title="تالف، مفقود، أو تصحيح الكمية">تسوية</button></td></tr>`; }).join('') || '<tr><td colspan="12" class="empty">لا أصناف مطابقة</td></tr>'}</table></div>
+  ${adjs.length ? `<h3>آخر تسويات المخزون</h3><div class="tbl"><table><tr><th>الرقم</th><th>التاريخ</th><th>السبب</th><th>الأصناف</th><th class="num">الأثر على التكلفة</th><th></th></tr>${adjs.map(d => `<tr><td>${esc(d.no)}</td><td>${dd(d.date)}</td><td>${esc(d.reason)}</td><td>${d.lines.map(l => esc(pname(prod(l.pid))) + ': <b dir="ltr">' + (num(l.diff) > 0 ? '+' : '') + qfmt(l.diff) + '</b>').join('، ')}</td><td class="num">${fmt(model().info[d.id].total)}</td><td><button class="btn s d" data-act="del" data-id="${d.id}">حذف</button></td></tr>`).join('')}</table></div>` : ''}`;
 };
+let photoDraft;
+const photoHtml = u => safeImg(u) ? `<img class="th big" src="${safeImg(u)}" alt="">` : '<span class="th big"></span>';
 function productDialog(id, copyFrom, after) {
   const src = prod(id || copyFrom) || {}, p = id ? src : { ...src, id: '', sku: '', size: copyFrom ? '' : src.size, openQty: 0 };
   const used = id && S.docs.some(d => (d.lines || []).some(l => l.pid === id));
+  photoDraft = p.photo || '';
   modal(id ? 'تعديل صنف' : 'صنف جديد', `<div class="grid g2">${field('p-name', 'اسم الصنف', p.name || '', 'text', 'placeholder="مثال: عباية كريب مطرزة"')}${field('p-sku', 'الرمز / الباركود', p.sku || '')}</div>
     <div class="grid g3"><div class="f"><label>الفئة</label><input id="p-cat" list="cats" value="${esc(p.category || '')}"><datalist id="cats">${CATS.map(c => `<option value="${c}">`).join('')}</datalist></div>${field('p-size', 'المقاس', p.size || '', 'text', 'placeholder="S, M, 52, 38..."')}${field('p-color', 'اللون', p.color || '')}</div>
+    <div class="row" style="align-items:flex-start;margin-bottom:12px"><div id="p-ph">${photoHtml(p.photo)}</div><div><label class="btn s" style="margin:0;color:inherit">📷 ${p.photo ? 'تغيير الصورة' : 'إضافة صورة'}<input type="file" accept="image/*" data-ch="pphoto" hidden></label>
+      ${p.photo ? '<button class="btn s ghost d" data-act="p-nophoto">إزالة</button>' : ''}<div class="muted" style="font-size:12px;margin-top:4px">تُصغَّر تلقائياً لتوفير المساحة</div></div></div>
     <div class="grid g2">${field('p-price', `سعر البيع (${CUR})${vatOn() ? (S.settings.inclusive ? ' شامل الضريبة' : ' قبل الضريبة') : ''}`, p.price ?? '', 'number', 'min="0" step="0.001"')}</div>
     <div class="card" style="background:#faf7f6"><b>رصيد افتتاحي</b> <span class="muted">(للبضاعة الموجودة عندك قبل بدء استخدام البرنامج فقط، أما البضاعة الجديدة فسجّلها كفاتورة شراء)</span>
     <div class="grid g2" style="margin-top:8px">${field('p-oq', 'الكمية الافتتاحية', p.openQty || 0, 'number', 'min="0"')}${field('p-oc', 'تكلفة القطعة', p.openCost || 0, 'number', 'min="0" step="0.001"')}</div></div>`, {
@@ -589,7 +736,7 @@ function productDialog(id, copyFrom, after) {
     onSave: () => {
       const name = val('p-name'); if (!name) return toast('اكتب اسم الصنف', 1);
       const sku = val('p-sku'); if (sku && S.products.some(x => x.sku === sku && x.id !== id)) return toast('الرمز مستخدم لصنف آخر', 1);
-      const data = { name, sku, category: val('p-cat'), size: val('p-size'), color: val('p-color'), price: num(val('p-price')), openQty: num(val('p-oq')), openCost: num(val('p-oc')) };
+      const data = { name, sku, category: val('p-cat'), size: val('p-size'), color: val('p-color'), price: num(val('p-price')), openQty: num(val('p-oq')), openCost: num(val('p-oc')), photo: photoDraft || '' };
       let pid = id;
       if (id) Object.assign(prod(id), data); else { pid = uid(); S.products.push({ id: pid, ...data }); }
       save(); closeModal(); if (after) after(pid); else render(); toast('تم حفظ الصنف');
@@ -597,29 +744,75 @@ function productDialog(id, copyFrom, after) {
   });
 }
 
+function readImage(file, max, cb) {
+  if (!file || !/^image\//.test(file.type)) return toast('اختر ملف صورة', 1);
+  const r = new FileReader();
+  r.onload = () => { const img = new Image(); img.onload = () => {
+    const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', 0.8));
+  }; img.onerror = () => toast('تعذّر قراءة الصورة', 1); img.src = r.result; };
+  r.readAsDataURL(file);
+}
+/* جرد وتسوية المخزون: تالف، مفقود، عينات، أو تصحيح الكمية بعد العدّ الفعلي */
+function adjustDialog(pid) {
+  const m = model(), list = (pid ? S.products.filter(p => p.id === pid) : [...S.products].sort((a, b) => (a.category || '').localeCompare(b.category || '', 'ar') || a.name.localeCompare(b.name, 'ar')));
+  draft = { counted: {} };
+  modal(pid ? 'تسوية كمية: ' + pname(prod(pid)) : 'جرد المخزون وتسويته', `<p class="muted" style="margin-top:0">اكتب الكمية الموجودة فعلاً على الرف. الفرق عن النظام يُسجَّل تلقائياً ويُحمَّل تكلفته على حساب «عجز وتلف المخزون». اترك الخانة فارغة للأصناف المطابقة.</p>
+  <div class="grid g2"><div class="f"><label>السبب</label><select id="ad-reason">${['جرد دوري', 'تالف', 'مفقود / سرقة', 'عينة أو هدية', 'تصحيح خطأ إدخال'].map(r => opt(r, r, pid ? 'تالف' : 'جرد دوري')).join('')}</select></div>${field('ad-date', 'التاريخ', today(), 'date')}</div>
+  <div class="tbl" style="max-height:52vh"><table><tr><th>الصنف</th><th class="num">بالنظام</th><th>الموجود فعلاً</th><th class="num">الفرق</th></tr>
+  ${list.map(p => `<tr><td>${esc(pname(p))}<div class="muted" style="font-size:12px">${esc(p.sku || '')}</div></td><td class="num">${qfmt(m.st[p.id].qty)}</td><td><input type="number" min="0" step="1" data-in="adq" data-id="${p.id}" style="width:90px"></td><td class="num" id="adf-${p.id}"></td></tr>`).join('')}</table></div>`, {
+    wide: !pid, saveLabel: 'حفظ التسوية', onSave: () => {
+      const lines = Object.entries(draft.counted).filter(([, v]) => v !== '').map(([id, v]) => ({ pid: id, diff: Math.round((num(v) - m.st[id].qty) * 1000) / 1000 })).filter(l => l.diff);
+      if (!lines.length) return toast('لا توجد فروقات لتسجيلها', 1);
+      S.docs.push({ id: uid(), ts: Date.now(), kind: 'adjust', no: nextNo('adjust'), date: val('ad-date') || today(), reason: val('ad-reason'), lines });
+      save(); closeModal(); render(); toast('تم تسجيل تسوية المخزون');
+    }
+  });
+}
+
 /* --- العملاء والموردون --- */
+function customerStats(id) {
+  const m = model(), docs = S.docs.filter(d => (d.kind === 'sale' || d.kind === 'return') && d.partyId === id).sort(docOrder);
+  let total = 0, n = 0, last = ''; const cat = {};
+  docs.forEach(d => { const sg = d.kind === 'sale' ? 1 : -1, c = m.info[d.id]; total += sg * c.total; if (d.kind === 'sale') { n++; last = d.date; } c.lines.forEach(l => { const k = prod(l.pid)?.category || 'أخرى'; cat[k] = (cat[k] || 0) + sg * l.base; }); });
+  const fav = Object.entries(cat).sort((a, b) => b[1] - a[1])[0];
+  return { docs, total: rd(total), n, last, fav: fav ? fav[0] : '' };
+}
 V.parties = () => {
   const m = model(), k = tab.parties || 'customer';
-  const list = S.parties.filter(p => p.kind === k);
+  const cs = {}; if (k === 'customer') S.parties.filter(p => p.kind === k).forEach(p => cs[p.id] = customerStats(p.id));
+  const list = S.parties.filter(p => p.kind === k).sort((a, b) => k === 'customer' ? cs[b.id].total - cs[a.id].total : a.name.localeCompare(b.name, 'ar'));
   const bal = p => k === 'customer' ? (m.partyBal[p.id] || 0) : -(m.partyBal[p.id] || 0);
   return `<div class="row"><div><h1>العملاء والموردون</h1><p class="sub">متابعة الديون: ما لك عند العملاء وما عليك للموردين</p></div><span class="sp"></span><button class="btn p" data-act="edit-party" data-k="${k}">+ ${k === 'customer' ? 'عميل' : 'مورد'} جديد</button></div>
   <div class="tabs"><a class="${k === 'customer' ? 'on' : ''}" data-act="tab" data-t="parties" data-v="customer">العملاء</a><a class="${k === 'supplier' ? 'on' : ''}" data-act="tab" data-t="parties" data-v="supplier">الموردون</a></div>
-  <div class="tbl"><table><tr><th>الاسم</th><th>الهاتف</th>${vatOn() ? '<th>الرقم الضريبي</th>' : ''}<th class="num">${k === 'customer' ? 'المستحق لنا' : 'المستحق علينا'}</th><th></th></tr>
-  ${list.map(p => `<tr><td><b>${esc(p.name)}</b></td><td dir="ltr" style="text-align:right">${esc(p.phone)}</td>${vatOn() ? `<td>${esc(p.vat)}</td>` : ''}<td class="num">${bal(p) ? `<b>${fmt(bal(p))}</b>` : `<span class="muted">${fmt(0)}</span>`}</td>
-  <td class="row" style="flex-wrap:nowrap"><button class="btn s" data-act="pay-party" data-id="${p.id}">${k === 'customer' ? 'قبض دفعة' : 'سداد دفعة'}</button><button class="btn s" data-act="stmt" data-id="${p.id}">كشف حساب</button><button class="btn s" data-act="edit-party" data-id="${p.id}" data-k="${k}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">لا يوجد</td></tr>'}
+  <div class="tbl"><table><tr><th>الاسم</th><th>الهاتف</th>${vatOn() ? '<th>الرقم الضريبي</th>' : ''}${k === 'customer' ? '<th class="num">الزيارات</th><th class="num">إجمالي المشتريات</th><th>آخر زيارة</th>' : ''}<th class="num">${k === 'customer' ? 'المستحق لنا' : 'المستحق علينا'}</th><th></th></tr>
+  ${list.map(p => `<tr><td><b>${esc(p.name)}</b></td><td dir="ltr" style="text-align:right">${esc(p.phone)}</td>${vatOn() ? `<td>${esc(p.vat)}</td>` : ''}${k === 'customer' ? `<td class="num">${cs[p.id].n}</td><td class="num">${fmt(cs[p.id].total)}</td><td>${cs[p.id].last ? dd(cs[p.id].last) : '—'}</td>` : ''}<td class="num">${bal(p) ? `<b>${fmt(bal(p))}</b>` : `<span class="muted">${fmt(0)}</span>`}</td>
+  <td class="row" style="flex-wrap:nowrap">${k === 'customer' ? `<button class="btn s" data-act="profile" data-id="${p.id}">ملف العميل</button>` : ''}<button class="btn s" data-act="pay-party" data-id="${p.id}">${k === 'customer' ? 'قبض دفعة' : 'سداد دفعة'}</button><button class="btn s" data-act="stmt" data-id="${p.id}">كشف حساب</button><button class="btn s" data-act="edit-party" data-id="${p.id}" data-k="${k}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">لا يوجد</td></tr>'}
   </table></div>`;
 };
 function partyDialog(kind, id, after) {
   const p = party(id) || {};
-  modal((id ? 'تعديل ' : 'إضافة ') + (kind === 'customer' ? 'عميل' : 'مورد'), `${field('pt-name', 'الاسم', p.name || '')}<div class="grid g2">${field('pt-phone', 'الهاتف', p.phone || '', 'tel', 'placeholder="مثال: 99xxxxxx"')}${vatOn() ? field('pt-vat', 'الرقم الضريبي (اختياري)', p.vat || '') : ''}</div>`, {
+  modal((id ? 'تعديل ' : 'إضافة ') + (kind === 'customer' ? 'عميل' : 'مورد'), `${field('pt-name', 'الاسم', p.name || '')}<div class="grid g2">${field('pt-phone', 'الهاتف', p.phone || '', 'tel', 'placeholder="مثال: 99xxxxxx"')}${vatOn() ? field('pt-vat', 'الرقم الضريبي (اختياري)', p.vat || '') : ''}</div>
+    <div class="f"><label for="pt-notes">ملاحظات ${kind === 'customer' ? '(المقاسات المفضلة، الألوان، مناسبات...)' : ''}</label><textarea id="pt-notes" rows="3">${esc(p.notes || '')}</textarea></div>`, {
     onSave: () => {
       const name = val('pt-name'); if (!name) return toast('اكتب الاسم', 1);
       let pid = id;
-      if (id) Object.assign(p, { name, phone: val('pt-phone'), vat: vatOn() ? val('pt-vat') : (p.vat || '') });
-      else { pid = uid(); S.parties.push({ id: pid, kind, name, phone: val('pt-phone'), vat: val('pt-vat') }); }
+      if (id) Object.assign(p, { name, phone: val('pt-phone'), vat: vatOn() ? val('pt-vat') : (p.vat || ''), notes: val('pt-notes') });
+      else { pid = uid(); S.parties.push({ id: pid, kind, name, phone: val('pt-phone'), vat: val('pt-vat'), notes: val('pt-notes') }); }
       save(); if (after) { after(pid); } else { closeModal(); render(); } toast('تم الحفظ');
     }
   });
+}
+function profileDialog(id) {
+  const p = party(id), c = customerStats(id), m = model(), bal = m.partyBal[id] || 0;
+  modal('ملف العميل: ' + p.name, `<div class="grid g4" style="margin-bottom:12px">
+    <div class="kpi"><div class="l">إجمالي المشتريات</div><div class="v">${fmt(c.total)}</div></div><div class="kpi"><div class="l">عدد الزيارات</div><div class="v">${c.n}</div></div>
+    <div class="kpi"><div class="l">متوسط الفاتورة</div><div class="v">${fmt(c.n ? c.total / c.n : 0)}</div></div><div class="kpi"><div class="l">المستحق عليه</div><div class="v">${fmt(bal)}</div></div></div>
+    <p>📞 <span dir="ltr">${esc(p.phone || '—')}</span> · آخر زيارة: ${c.last ? dd(c.last) : '—'} · الفئة المفضلة: <b>${esc(c.fav || '—')}</b></p>
+    ${p.notes ? `<div class="note" style="margin-bottom:12px">${esc(p.notes).replace(/\n/g, '<br>')}</div>` : ''}
+    <div class="tbl" style="max-height:45vh"><table><tr><th>الفاتورة</th><th>التاريخ</th><th>الأصناف</th><th class="num">المبلغ</th><th></th></tr>
+    ${[...c.docs].reverse().map(d => `<tr><td>${esc(d.no)}${d.kind === 'return' ? ' <span class="pill bad">مرتجع</span>' : ''}</td><td>${dd(d.date)}</td><td>${m.info[d.id].lines.map(l => esc(pname(prod(l.pid)))).join('، ')}</td><td class="num">${fmt((d.kind === 'sale' ? 1 : -1) * m.info[d.id].total)}</td><td><button class="btn s" data-act="inv" data-id="${d.id}">عرض</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">لا مشتريات مسجلة باسم هذا العميل</td></tr>'}</table></div>`,
+    { wide: true, extra: `<button class="btn" data-act="edit-party" data-id="${id}" data-k="customer">تعديل البيانات</button>` });
 }
 function partyPayDialog(id) {
   const p = party(id), isC = p.kind === 'customer', bal = (isC ? 1 : -1) * (model().partyBal[id] || 0);
@@ -689,7 +882,7 @@ V.reports = () => {
   return `<h1>التقارير المالية</h1><p class="sub">تُبنى تلقائياً من عملياتك اليومية. يمكن طباعتها أو تصديرها إلى Excel</p>
   <div class="tabs">${REPORTS.map(([k, l]) => `<a class="${r === k ? 'on' : ''}" data-act="tab" data-t="reports" data-v="${k}">${l}</a>`).join('')}</div>
   ${r !== 'inv' ? periodPicker('rep', p.from, p.to) : ''}
-  <div class="row" style="margin-bottom:10px"><span class="sp"></span><button class="btn" data-act="rep-csv">⬇️ Excel (CSV)</button><button class="btn" data-act="rep-print">🖨️ طباعة</button></div>
+  <div class="row" style="margin-bottom:10px"><span class="sp"></span><button class="btn" data-act="rep-csv">⬇️ Excel (CSV)</button><button class="btn" data-act="rep-print">🖨️ طباعة / PDF</button></div>
   <div class="card" id="report">${body}</div>`;
 };
 const L = (label, v, cls = '', ind) => `<tr class="${cls}"><td class="${ind ? 'ind' : ''}">${label}</td><td class="num">${fmt(v)}</td></tr>`;
@@ -929,6 +1122,8 @@ V.settings = () => {
   return `<h1>الإعدادات</h1><p class="sub">بيانات الشركة تظهر في الفواتير وملف XBRL</p>
   <div class="grid g2"><div class="card"><h2>بيانات الشركة</h2>
     ${field('s-name', 'اسم الشركة / المتجر', s.name, 'text', 'placeholder="مثال: شركة لمسة للأزياء ذ.م.م"')}<div class="grid g2">${field('s-cr', 'رقم السجل التجاري', s.cr)}${field('s-vat', 'الرقم الضريبي (عند تطبيق الضريبة)', s.vat)}</div>
+    <div class="f"><label>شعار المتجر (يظهر في الفاتورة)</label><div class="row">${safeImg(s.logo) ? `<img src="${safeImg(s.logo)}" alt="" style="max-height:56px;max-width:140px;border:1px solid var(--line);border-radius:8px;padding:4px;background:#fff">` : '<span class="muted">لا يوجد شعار</span>'}
+      <label class="btn s" style="margin:0;color:inherit">${s.logo ? 'تغيير' : 'رفع شعار'}<input type="file" accept="image/*" data-ch="logo" hidden></label>${s.logo ? '<button class="btn s ghost d" data-act="nologo">إزالة</button>' : ''}</div></div>
     ${field('s-address', 'العنوان', s.address, 'text', 'placeholder="المنطقة، القطعة، الشارع، المبنى"')}${field('s-phone', 'الهاتف', s.phone, 'tel')}${field('s-footer', 'رسالة أسفل الفاتورة', s.footer)}</div>
   <div class="card"><h2>الإعدادات المحاسبية</h2>
     ${field('s-start', 'تاريخ بداية السنة المالية / بدء استخدام البرنامج', s.startDate, 'date')}
@@ -962,7 +1157,8 @@ function demoData() {
   ];
   let ts = 1; const D = d => { d.id = uid(); d.ts = ts++; d.no = nextNo(d.kind); d.rate = 0; S.docs.push(d); return d; };
   const date = n => { const d = addDays(t, -n); return d < S.settings.startDate ? S.settings.startDate : d; };
-  S.parties.push({ id: 'sup1', kind: 'supplier', name: 'شركة الخياطة الحديثة (الشويخ)', phone: '24000001', vat: '' }, { id: 'sup2', kind: 'supplier', name: 'مؤسسة الجلود الراقية', phone: '24000002', vat: '' }, { id: 'cus1', kind: 'customer', name: 'صالون أنوار للتجميل', phone: '99000003', vat: '' });
+  S.parties.push({ id: 'sup1', kind: 'supplier', name: 'شركة الخياطة الحديثة (الشويخ)', phone: '24000001', vat: '' }, { id: 'sup2', kind: 'supplier', name: 'مؤسسة الجلود الراقية', phone: '24000002', vat: '' }, { id: 'cus1', kind: 'customer', name: 'صالون أنوار للتجميل', phone: '99000003', vat: '', notes: 'تشتري عبايات للموظفات، الدفع آخر الشهر' },
+    { id: 'cus2', kind: 'customer', name: 'نورة العتيبي', phone: '66000004', vat: '', notes: 'مقاس M، تحب اللون العنابي والأسود\nتواصلي معها عند وصول فساتين السهرة' }, { id: 'cus3', kind: 'customer', name: 'فاطمة الرشيدي', phone: '55000005', vat: '', notes: 'عباية مقاس 56' });
   D({ kind: 'capital', date: date(75), amount: 30000, pay: 'bank' });
   D({ kind: 'expense', date: date(74), acc: '1501', amount: 4500, pay: 'bank', note: 'ديكور ورفوف وإضاءة المحل' });
   D({ kind: 'expense', date: date(74), acc: '6203', amount: 185, pay: 'bank', note: 'رخصة البلدية ورسوم القوى العاملة' });
@@ -985,13 +1181,14 @@ function demoData() {
     for (let j = 0; j < k; j++) {
       const lines = []; const c = 1 + rnd(2);
       for (let x = 0; x < c; x++) { const [pid] = items[rnd(items.length)]; if (!lines.some(l => l.pid === pid)) lines.push({ pid, qty: 1, price: prod(pid).price, disc: rnd(5) === 0 ? 10 : 0 }); }
-      D({ kind: 'sale', date: date(n), pay: pays[rnd(pays.length)], partyId: null, inclusive: true, lines });
+      const who = rnd(8); D({ kind: 'sale', date: date(n), pay: pays[rnd(pays.length)], partyId: who === 0 ? 'cus2' : who === 1 ? 'cus3' : null, inclusive: true, lines });
     }
   }
   const cs = D({ kind: 'sale', date: date(20), pay: 'credit', partyId: 'cus1', inclusive: true, lines: [{ pid: items[0][0], qty: 3, price: 25, disc: 5 }] });
   D({ kind: 'receipt', date: date(10), partyId: 'cus1', amount: 20, pay: 'bank' });
   D({ kind: 'return', date: date(18), refId: cs.id, pay: 'credit', partyId: 'cus1', inclusive: true, lines: [{ idx: 0, pid: items[0][0], qty: 1, price: 25, disc: 5 }] });
   D({ kind: 'transfer', date: date(30), amount: 400, from: '1101', to: '1102' });
+  D({ kind: 'adjust', date: date(12), reason: 'تالف', lines: [{ pid: items[3][0], diff: -1 }] });
   D({ kind: 'journal', date: date(0), note: 'مخصص مكافأة نهاية الخدمة للفترة', lines: [{ acc: '6208', dr: 165, cr: 0 }, { acc: '2501', dr: 0, cr: 165 }] });
   S.docs.forEach(d => { if (d.date > t) d.date = t; });
   save(); cart = null; Object.keys(periods).forEach(k => delete periods[k]); go('home'); toast('تم تحميل البيانات التجريبية');
@@ -1010,6 +1207,14 @@ const ACT = {
   poscat: el => { cart.cat = el.dataset.c; render(); },
   clearcart: () => { cart = newCart(); render(); },
   checkout,
+  scan: scanDialog,
+  'pos-cust': () => partyDialog('customer', null, pid => { closeModal(); cart.partyId = pid; render(); }),
+  profile: el => profileDialog(el.dataset.id),
+  adjust: el => adjustDialog(el.dataset.id),
+  'p-nophoto': el => { photoDraft = ''; $('#p-ph').innerHTML = photoHtml(''); el.remove(); },
+  nologo: () => { S.settings.logo = ''; save(); render(); },
+  'daily-csv': () => download('ملخص-المبيعات.csv', tableToCsv($('#daily-tbl table')), 'text/csv'),
+  'daily-print': () => { const p = period('daily'); printHtml(`<div class="doc-print">${repHead('ملخص المبيعات والأرباح', `للفترة من ${dd(p.from)} إلى ${dd(p.to)}`)}${$('#daily-tbl').innerHTML}</div>`); },
   inv: el => showInvoice(el.dataset.id),
   'print-inv': el => printHtml(invoiceHtml(S.docs.find(d => d.id === el.dataset.id))),
   'print-modal': () => printHtml($('#mb').innerHTML),
@@ -1033,6 +1238,9 @@ const ACT = {
   transfer: el => transferDialog(el.dataset.f, el.dataset.t),
   qp: el => {
     const t = today(), k = el.dataset.k, p = period(k);
+    if (el.dataset.p === 'today') { p.from = t; p.to = t; }
+    if (el.dataset.p === 'yesterday') { p.from = p.to = addDays(t, -1); }
+    if (el.dataset.p === 'week') { p.from = addDays(t, -new Date(t + 'T12:00:00').getDay()); p.to = t; }
     if (el.dataset.p === 'month') { p.from = monthStart(t); p.to = t; }
     if (el.dataset.p === 'last') { const e = addDays(monthStart(t), -1); p.from = monthStart(e); p.to = e; }
     if (el.dataset.p === 'quarter') { const m = +t.slice(5, 7), qm = String(m - (m - 1) % 3).padStart(2, '0'); p.from = t.slice(0, 5) + qm + '-01'; p.to = t; }
@@ -1082,6 +1290,8 @@ const IN = {
   salesq: el => { tab.salesq = el.value; const pos = el.selectionStart; render(); const n = $('[data-in=salesq]'); n.focus(); n.setSelectionRange(pos, pos); },
   prodq: el => { tab.prodq = el.value; const pos = el.selectionStart; render(); const n = $('[data-in=prodq]'); n.focus(); n.setSelectionRange(pos, pos); },
   pul: el => { draft.lines[+el.dataset.i][el.dataset.f] = el.value; puTotals(); },
+  adq: el => { draft.counted[el.dataset.id] = el.value.trim(); const f = $('#adf-' + el.dataset.id), d = el.value.trim() === '' ? 0 : num(el.value) - model().st[el.dataset.id].qty;
+    f.innerHTML = d ? `<span class="pill ${d < 0 ? 'bad' : 'ok'}" dir="ltr">${d > 0 ? '+' : ''}${qfmt(d)}</span>` : ''; },
   jl: el => {
     draft.lines[+el.dataset.i][el.dataset.f] = el.value;
     if (draft.lines.length === 2 && +el.dataset.i === 0 && el.dataset.f === 'dr' && !num(draft.lines[1].dr)) { draft.lines[1].cr = el.value; const o = $('[data-in=jl][data-i="1"][data-f=cr]'); if (o) o.value = el.value; }
@@ -1093,6 +1303,11 @@ const CH = {
   cartparty: el => { cart.partyId = el.value; },
   cartdate: el => { cart.date = el.value; },
   glacc: el => { tab.glacc = el.value; render(); },
+  prodcat: el => { tab.prodcat = el.value; render(); },
+  prodstat: el => { tab.prodstat = el.value; render(); },
+  prodsort: el => { tab.prodsort = el.value; render(); },
+  pphoto: el => readImage(el.files[0], 360, u => { photoDraft = u; $('#p-ph').innerHTML = photoHtml(u); }),
+  logo: el => readImage(el.files[0], 400, u => { S.settings.logo = u; save(); render(); toast('تم حفظ الشعار'); }),
   jtpl: el => {
     const t = JTPL.find(x => x[0] === el.value); if (!t || !t[2]) return;
     const amt = draft.lines.map(l => num(l.dr) || num(l.cr)).find(Boolean) || '';
@@ -1126,6 +1341,7 @@ function render() {
   const hideVat = !vatOn() && !S.docs.some(d => num(d.rate) > 0 && (d.hasVat || d.vatable || ['sale', 'return'].includes(d.kind)) || d.kind === 'vatpay');
   $('#nav').innerHTML = VIEWS.filter(v => !(hideVat && v[0] === 'vat')).map(v => v === '-' ? '<div class="sep"></div>' : `<a href="#${v[0]}" class="${route === v[0] ? 'on' : ''}">${v[2]} ${v[1]}</a>`).join('');
   $('#main').innerHTML = V[route]();
+  if (AFTER[route]) AFTER[route]();
 }
 route = V[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
 render();
