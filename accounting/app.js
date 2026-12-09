@@ -1,5 +1,5 @@
 'use strict';
-/* محاسب الأزياء: محاسبة مبسّطة بالقيد المزدوج لمحلات الملابس والأزياء.
+/* Jarda: محاسبة مبسّطة بالقيد المزدوج لمحلات الملابس والأزياء.
    مصدر الحقيقة الوحيد هو "المستندات" (فواتير، مشتريات، مصروفات...)، ومنها تُبنى
    القيود والمخزون والأرصدة في كل مرة، فلا يختل التوازن عند الحذف أو التعديل. */
 
@@ -1027,7 +1027,7 @@ function xbrlXml(from, to) {
   const s = S.settings, { facts } = xbrlFacts(from, to), id = esc(s.cr || 'UNKNOWN');
   const ctx = (cid, period) => `  <xbrli:context id="${cid}">\n    <xbrli:entity><xbrli:identifier scheme="https://www.moci.gov.kw/commercial-registration">${id}</xbrli:identifier></xbrli:entity>\n    <xbrli:period>${period}</xbrli:period>\n  </xbrli:context>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
-<!-- أُنشئ بواسطة محاسب الأزياء ${today()} | ${esc(s.name)} | القوائم المالية للفترة ${from} إلى ${to} -->
+<!-- أُنشئ بواسطة Jarda ${today()} | ${esc(s.name)} | القوائم المالية للفترة ${from} إلى ${to} -->
 <xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:ifrs-full="${IFRS_NS}">
   <link:schemaRef xlink:type="simple" xlink:href="${IFRS_XSD}"/>
 ${ctx('D', `<xbrli:startDate>${from}</xbrli:startDate><xbrli:endDate>${to}</xbrli:endDate>`)}
