@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>محاسب الأزياء</title>
+<meta name="claude:search" content="تطبيق محاسبة مبسّط باللغة العربية لمحلات بيع الملابس والأزياء: نقطة بيع وفواتير ضريبية مبسطة، مشتريات ومخزون، مصروفات، عملاء وموردون، قوائم مالية وإقرار ضريبة القيمة المضافة، وتصدير القوائم بصيغة XBRL. Arabic retail accounting and point-of-sale app with double-entry bookkeeping, VAT and XBRL export.">
+<style>
+@font-face{font-family:Tajawal;font-weight:400;src:url(fonts/tajawal-arabic-400-normal.woff2) format('woff2')}
+@font-face{font-family:Tajawal;font-weight:500;src:url(fonts/tajawal-arabic-500-normal.woff2) format('woff2')}
+@font-face{font-family:Tajawal;font-weight:700;src:url(fonts/tajawal-arabic-700-normal.woff2) format('woff2')}
+:root{
+  --bg:#f6f3f1;--card:#fff;--ink:#2a2326;--muted:#7a6d72;--line:#e7dfdc;
+  --accent:#8b2c57;--accent-2:#f6e7ee;--ok:#1f7a4d;--ok-bg:#e3f3ea;--bad:#b3261e;--bad-bg:#fbe9e7;--warn:#8a5a00;--warn-bg:#fdf1d8;
+  --side:#2b1d24;--side-ink:#e9dde2;--radius:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+aside{background:var(--side);color:var(--side-ink);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{font-weight:700;font-size:20px;padding:4px 10px 16px;color:#fff}
+.brand small{display:block;font-weight:400;font-size:12px;color:#bfaab4}
+nav a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:10px;color:var(--side-ink);text-decoration:none;margin-bottom:2px;font-weight:500}
+nav a:hover{background:rgba(255,255,255,.07)}
+nav a.on{background:var(--accent);color:#fff}
+nav .sep{height:1px;background:rgba(255,255,255,.1);margin:10px 6px}
+main{padding:24px 28px 60px;min-width:0}
+h1{font-size:24px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+h2{font-size:18px;margin:0 0 12px}
+h3{font-size:16px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.kpi .l{color:var(--muted);font-size:13px}
+.kpi .v{font-size:22px;font-weight:700;margin-top:2px;direction:ltr;text-align:right}
+.kpi .n{font-size:12px;color:var(--muted)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.btn{border:1px solid var(--line);background:#fff;padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:#cdbfc4}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.p:hover{filter:brightness(1.08)}
+.btn.big{padding:14px 18px;font-size:17px;border-radius:12px}
+.btn.s{padding:4px 10px;font-size:13px}
+.btn.d{color:var(--bad)}
+.btn.ghost{border-color:transparent;background:transparent}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.quick .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:right;padding:16px}
+.quick .btn b{font-size:17px}.quick .btn span{font-size:13px;color:var(--muted);font-weight:400}
+.quick .btn.p span{color:#f3d9e5}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+th{font-size:13px;color:var(--muted);font-weight:500;background:#faf7f6}
+td.num,th.num{text-align:left;direction:ltr;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:700;background:#faf7f6}
+tr.grand td{font-weight:700;background:var(--accent-2);border-top:2px solid var(--accent)}
+tr.head td{font-weight:700;color:var(--accent);background:#fff;padding-top:14px}
+td.ind{padding-right:26px}
+.tbl{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.tbl table th:first-child,.tbl table td:first-child{padding-right:14px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-2);border-color:var(--accent)}
+input[type=number]{direction:ltr;text-align:right}
+input[type=checkbox]{width:auto}
+.f{margin-bottom:12px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:#f0eaea;color:var(--muted)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.bad{background:var(--bad-bg);color:var(--bad)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.a{background:var(--accent-2);color:var(--accent)}
+.note{background:var(--accent-2);border-radius:10px;padding:12px 14px;font-size:14px}
+.note.warn{background:var(--warn-bg)}.note.ok{background:var(--ok-bg)}.note.bad{background:var(--bad-bg)}
+.muted{color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:28px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs a{padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:#fff;text-decoration:none;color:var(--ink);cursor:pointer;font-size:14px}
+.tabs a.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* POS */
+.pos{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(360px,1fr);gap:16px;align-items:start}
+.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:calc(100vh - 250px);overflow:auto;padding:2px}
+.prod{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer;text-align:right}
+.prod:hover{border-color:var(--accent)}
+.prod b{display:block;font-size:14px}
+.prod .m{font-size:12px;color:var(--muted)}
+.prod .pr{margin-top:6px;font-weight:700;color:var(--accent);direction:ltr;text-align:right}
+.prod.out{opacity:.55}
+.cart td{padding:6px}
+.cart input{padding:5px 6px;width:70px}
+.paybtns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.paybtns .btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.totals div{display:flex;justify-content:space-between;padding:3px 0}
+.totals .g{font-size:22px;font-weight:700;border-top:1px dashed var(--line);margin-top:6px;padding-top:8px}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(30,18,24,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:50}
+.md{background:#fff;border-radius:14px;width:100%;max-width:560px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.md.w{max-width:920px}
+.md .ft{display:flex;gap:8px;justify-content:flex-start;margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.toast{position:fixed;bottom:22px;left:22px;background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;z-index:99;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:420px}
+.toast.bad{background:var(--bad)}
+.steps li{margin-bottom:6px}
+.bar{height:8px;background:#efe8e6;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+pre.xml{direction:ltr;text-align:left;background:#1f1a1c;color:#f1e7ea;padding:14px;border-radius:10px;max-height:360px;overflow:auto;font-size:12px}
+#print{display:none}
+/* invoice */
+.inv{max-width:420px;margin:0 auto;font-size:13px}
+.inv h2{text-align:center;margin:0}
+.inv .c{text-align:center}
+.inv table td,.inv table th{padding:4px;font-size:12px}
+.inv .tt td{font-weight:700}
+.doc-print{max-width:900px;margin:0 auto}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .g2{grid-template-columns:minmax(0,1fr)}
+  aside{position:static;height:auto;padding:10px}
+  nav{display:flex;overflow:auto;gap:4px}
+  nav a{white-space:nowrap}
+  nav .sep,.brand small{display:none}
+  .brand{padding:4px 8px 8px}
+  main{padding:16px}
+  .g3,.g4,.quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pos{grid-template-columns:1fr}
+  .prods{max-height:none}
+}
+@media (max-width:560px){
+  .g3{grid-template-columns:minmax(0,1fr)}
+  .kpi .v{font-size:19px}
+  .paybtns{grid-template-columns:repeat(2,1fr)}
+  h1{font-size:21px}
+}
+@media print{
+  body{background:#fff}
+  .app,.ov,.toast,#ask{display:none!important}
+  #print{display:block}
+  @page{margin:12mm}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">محاسب الأزياء<small>محاسبة مبسّطة لمحلات الملابس</small></div>
+    <nav id="nav"></nav>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="print"></div>
+<div id="modal"></div>
+<div id="ask"></div>
+<script src="app.js"></script>
+</body>
+</html>
