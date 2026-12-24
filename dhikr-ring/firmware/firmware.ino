@@ -13,6 +13,7 @@
 static const int PIN_COUNT = 0, PIN_MODE = 1;  // كل زر بين الطرف وGND
 static const int PIN_SDA = 5, PIN_SCL = 6;
 static const int PIN_MOTOR = 10;  // محرك الاهتزاز عبر ترانزستور، وليس مباشرة
+static const bool FLIP_SCREEN = false;  // true لقلب الشاشة 180 درجة عند لبس الخاتم على اليد الأخرى
 
 U8G2_SSD1306_72X40_ER_F_HW_I2C screen(U8G2_R0, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
 Preferences store;
@@ -82,6 +83,7 @@ void setup() {
 
   screen.setBusClock(400000);
   screen.begin();
+  screen.setFlipMode(FLIP_SCREEN);
   screen.setContrast(90);
   handle(ev);
 
