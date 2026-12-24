@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>خاتم الأذكار</title>
+<meta name="claude:search" content="محاكي خاتم إلكتروني لعدّ الأذكار: زر للعدّ وزر للتبديل بين التسبيح والتحميد والتكبير والتهليل والاستغفار، مع شاشة صغيرة تعرض النوع والعدد وحفظ العدّاد. A dhikr / tasbih counter ring simulator with two buttons and a tiny OLED screen.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#1450a3,#0a2a5c);--band:light-dark(#fff,#0d1624);--ink:light-dark(#101d33,#e9eff8);--line:light-dark(#d5deeb,#2a3a54);--hot:#ff6b4a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--band);color:var(--ink);font:17px/1.6 Tajawal,Tahoma,sans-serif;overflow-x:clip}
+header{background:var(--bg);color:#fff;text-align:center;padding:24px 16px 0;overflow:hidden}
+h1{font-size:36px;line-height:1.1;margin:0 0 6px}header p{margin:0}
+#ring{position:relative;width:min(400px,100%);height:350px;margin:22px auto 0;direction:ltr}
+#ring svg{position:absolute;inset:0;width:100%;height:100%}
+#lcd{position:absolute;left:50%;top:40px;width:216px;height:120px;margin-left:-108px;image-rendering:pixelated;background:#000;border-radius:4px}
+#ring button{position:absolute;top:58px;width:56px;height:84px;border:0;background:#8e9bad;color:#101d33;font:700 16px Tajawal,Tahoma,sans-serif;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:inset 0 -6px #6c7a8e}
+#a{right:calc(50% - 180px);border-radius:6px 16px 16px 6px;background:var(--hot)!important;box-shadow:inset 0 -6px #d14a2c!important}
+#b{left:calc(50% - 180px);border-radius:16px 6px 6px 16px}
+#ring button.on{box-shadow:none!important;transform:translateY(2px)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){.buzz{animation:z .07s 5 alternate}}@keyframes z{from{transform:translateX(-3px)}to{transform:translateX(3px)}}
+main{max-width:1000px;margin:auto;padding:28px 16px 40px;display:grid;gap:12px 48px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+h2{font-size:22px;margin:0 0 8px}dl{margin:0}dl div,li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line)}
+dt{font-weight:700}dd{margin:0;text-align:end}ul{list-style:none;margin:0;padding:0}li.now{font-weight:700}li.now span:first-child::after{content:" (المختار)";font-weight:400}
+small{font-size:14px;display:block;margin-top:10px}
+</style></head><body>
+<header><h1>خاتم الأذكار</h1><p>جرّب الزرين كما ستضغطهما بإبهامك</p>
+<div id="ring"><svg viewBox="0 0 400 350" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+<circle cx="200" cy="300" r="150" fill="none" stroke="#c9d2de" stroke-width="34"/><circle cx="200" cy="300" r="134" fill="none" stroke="#8e9bad" stroke-width="5"/><circle cx="200" cy="300" r="162" fill="none" stroke="#eef2f7" stroke-width="5"/>
+<rect x="74" y="22" width="252" height="156" rx="20" fill="#c9d2de"/><rect x="74" y="22" width="252" height="148" rx="20" fill="#e6ebf2"/><rect x="84" y="32" width="232" height="136" rx="10" fill="#000"/></svg>
+<canvas id="lcd" width="72" height="40" role="img"></canvas>
+<button id="b">تبديل</button><button id="a">عدّ</button></div></header>
+<main><section><h2>الأزرار</h2><dl>
+<div><dt>عدّ</dt><dd>يزيد واحدًا (مفتاح المسافة)</dd></div>
+<div><dt>تبديل</dt><dd>الذكر التالي (مفتاح M)</dd></div>
+<div><dt>تبديل مطوّل</dt><dd>يعرض الإجمالي</dd></div>
+<div><dt>تبديل ٣ ثوانٍ</dt><dd>يصفّر العدد ويبقى الإجمالي</dd></div>
+<div><dt>تبديل مع عدّ</dt><dd>تراجع عن ضغطة (M مع المسافة)</dd></div></dl></section>
+<section><h2>المحفوظ في الذاكرة</h2><ul id="mem"></ul><small>هذه القائمة للتوضيح هنا فقط. شاشة الخاتم تعرض النوع والعدد، وتنطفئ بعد ١٥ ثانية ثم تعود بأول ضغطة.</small></section></main>
+<script>{
+const NAMES=["تسبيح","تحميد","تكبير","تهليل","استغفار","حوقلة","صلوات"];
+const bin=Uint8Array.from(atob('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'),c=>c.charCodeAt(0));
+const $=i=>document.getElementById(i),KEY='dhikr-ring',ar=n=>n.toLocaleString('ar-EG',{useGrouping:false});
+const DRAW=1,COUNT=2,SELECT=4,GOAL=8;
+WebAssembly.instantiate(bin).then(({instance:{exports:w}})=>{
+  const down={a:false,b:false},now=()=>performance.now()>>>0,g=$('lcd').getContext('2d');let asleep=false;
+  try{const s=JSON.parse(localStorage.getItem(KEY))||{};
+    for(let i=0;i<w.size();i++){const v=s[w.id(i)];if(v)w.restore(i,v[0],v[1]);if(s.cur===w.id(i))w.select(i)}}catch{}
+  const save=()=>{const s={cur:w.id(w.current())};for(let i=0;i<w.size();i++)s[w.id(i)]=[w.count(i),w.total(i)];try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}};
+  const paint=()=>{
+    const p=w.frame(),fb=new Uint8Array(w.memory.buffer,p,360),im=g.createImageData(72,40);
+    for(let y=0;y<40;y++)for(let x=0;x<72;x++){const on=!asleep&&fb[x+(y>>3)*72]>>(y&7)&1;im.data.set(on?[225,240,255,255]:[0,0,0,255],(y*72+x)*4)}
+    g.putImageData(im,0,0);
+    const c=w.current();$('lcd').setAttribute('aria-label',asleep?'الشاشة مطفأة':NAMES[c]+' '+ar(w.count(c)));
+    $('mem').innerHTML=NAMES.map((n,i)=>`<li class="${i===c?'now':''}"><span>${n}</span><span>${ar(w.count(i))}، الإجمالي ${ar(w.total(i))}</span></li>`).join('')};
+  const handle=e=>{
+    if(e&(COUNT|SELECT))save();
+    if(e&GOAL){$('ring').classList.remove('buzz');void $('ring').offsetWidth;$('ring').classList.add('buzz');try{navigator.vibrate?.(350)}catch{}}
+    if(e)paint()};
+  const step=()=>{
+    if(asleep){if(!down.a&&!down.b)return;asleep=false;handle(w.begin(now(),down.a,down.b,down.a));return}
+    handle(w.update(now(),down.a,down.b));
+    if(!down.a&&!down.b&&w.idle(now())>=w.idleLimit()){asleep=true;paint()}};
+  const set=(k,v)=>{if(down[k]===v)return;down[k]=v;$(k).classList.toggle('on',v);step()};
+  for(const k of['a','b']){const e=$(k);
+    e.addEventListener('pointerdown',ev=>{ev.preventDefault();e.setPointerCapture(ev.pointerId);set(k,true)});
+    for(const t of['pointerup','pointercancel','lostpointercapture'])e.addEventListener(t,()=>set(k,false));
+    e.addEventListener('contextmenu',ev=>ev.preventDefault())}
+  const key=ev=>ev.code==='Space'?'a':ev.code==='KeyM'?'b':ev.code==='Enter'&&(document.activeElement===$('a')?'a':document.activeElement===$('b')&&'b');
+  addEventListener('keydown',ev=>{const k=key(ev);if(k&&!ev.ctrlKey&&!ev.metaKey){ev.preventDefault();set(k,true)}});
+  addEventListener('keyup',ev=>{const k=key(ev);if(k){ev.preventDefault();set(k,false)}});
+  addEventListener('blur',()=>{set('a',false);set('b',false)});
+  w.begin(now(),0,0,0);paint();setInterval(step,5)});
+}</script></body></html>
